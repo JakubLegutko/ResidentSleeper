@@ -25,8 +25,8 @@
     <string name="btn_diaper_both">Siku i kupka</string>
     <string name="btn_diaper_count_today">%1$d dzisiaj</string>
     <string name="btn_diaper_count_day">%1$d tego dnia</string>
-    <string name="btn_progress_remaining">%1$d / %2$d min (jeszcze %3$dm)</string>
-    <string name="btn_progress_overdue">%1$d / %2$d min (+%3$dm)</string>
+    <string name="btn_progress_remaining">%1$s / %2$s (jeszcze %3$s)</string>
+    <string name="btn_progress_overdue">%1$s / %2$s (+%3$s)</string>
 
     <!-- Dialogs -->
     <string name="dialog_time_adjust_title">Wybierz czas zdarzenia</string>
@@ -226,6 +226,7 @@
 
     <!-- Dialog component strings -->
     <string name="dialog_selected_time">Wybrany czas: %1$s</string>
+    <string name="dialog_change_date">Zmień datę</string>
     <string name="dialog_quick_offsets">Szybkie przesunięcia:</string>
     <string name="dialog_select_method">Wybierz metodę / stronę:</string>
     <string name="dialog_method_side">Metoda / Strona:</string>
@@ -237,12 +238,12 @@
     <!-- 24-Hour Clock Chart Center strings -->
     <string name="state_sleeping">😴 Sen</string>
     <string name="state_awake">👶 Czuwanie</string>
-    <string name="state_wake_duration">%1$d min</string>
-    <string name="state_window_ends_in">Koniec okna: za %1$d min</string>
-    <string name="state_overdue_by">Przekroczono: o %1$d min</string>
+    <string name="state_wake_duration">%1$s</string>
+    <string name="state_window_ends_in">Koniec okna: za %1$s</string>
+    <string name="state_overdue_by">Przekroczono: o %1$s</string>
     <string name="state_nursing_now">🍼 Karmienie trwa</string>
-    <string name="state_next_feed_in">Karmienie: za %1$d min</string>
-    <string name="state_next_feed_optional">Karmienie: za %1$d min (Opcjonalne)</string>
+    <string name="state_next_feed_in">Karmienie: za %1$s</string>
+    <string name="state_next_feed_optional">Karmienie: za %1$s (Opcjonalne)</string>
     <string name="state_night_feed_optional">🌙 Nocne karmienie: Opcjonalne (Na żądanie)</string>
     <string name="state_feed_due_now">Pora na karmienie!</string>
 
@@ -252,12 +253,13 @@
     <string name="rec_title_midday_nap">Następnie: Regeneracyjna drzemka południowa</string>
     <string name="rec_title_bridge_catnap">Następnie: Krótka drzemka pomostowa</string>
     <string name="rec_title_bedtime">Następnie: Rytuał wieczorny</string>
+    <string name="rec_title_night_wake">Pobudka nocna</string>
 
     <string name="rec_duration_morning_nap">%1$d min (Poranna drzemka)</string>
     <string name="rec_duration_midday_nap_hours">%1$d godz. (Główna drzemka regeneracyjna)</string>
     <string name="rec_duration_midday_nap_hours_mins">%1$d godz. %2$d min (Główna drzemka regeneracyjna)</string>
     <string name="rec_duration_bridge_catnap">%1$d min (Drzemka pomostowa — koniec do 17:00)</string>
-    <string name="rec_duration_bedtime">%1$d godz. (Skonsolidowany sen nocny)</string>
+    <string name="rec_duration_bedtime">%1$s godz. (Skonsolidowany sen nocny)</string>
 
     <string name="rec_reason_sleep_target">Docelowy czas: %1$s</string>
     <string name="rec_reason_custom_window">Użyto własnego okna czuwania (%1$d min).</string>
@@ -269,6 +271,7 @@
     <string name="rec_reason_bridge">Krótka drzemka pomostowa, aby zapobiec przemęczeniu przed wieczornym snem.</string>
     <string name="rec_reason_bedtime_final">Ostatnie okno czuwania przed snem nocnym.</string>
     <string name="rec_reason_early_bedtime">Deficyt snu dziennego (%1$d min vs norma %2$s godz.). Zalecany wcześniejszy sen nocny.</string>
+    <string name="rec_reason_night_wake">Pobudka nocna – zachowaj półmrok i spokój; ułóż dziecko do snu, gdy będzie senne. Brak odliczania okna czuwania w nocy.</string>
 
     <!-- Age bracket strings -->
     <string name="age_bracket_0_4">0–4 tyg. (Noworodek)</string>
@@ -282,7 +285,8 @@
     <string name="age_bracket_35_38">35–38 tyg. (~9 miesięcy)</string>
     <string name="age_bracket_39_43">39–43 tyg. (~10 miesięcy)</string>
     <string name="age_bracket_44_47">44–47 tyg. (~11 miesięcy)</string>
-    <string name="age_bracket_48_plus">48+ tyg. (12+ miesięcy)</string>
+    <string name="age_bracket_48_64">48–64 tyg. (11–15 miesięcy)</string>
+    <string name="age_bracket_65_plus">65+ tyg. (15+ miesięcy)</string>
 
     <!-- 12-Hour Format & Day/Night Chart -->
     <string name="settings_time_format">Format czasu i wykresu</string>
@@ -291,6 +295,12 @@
     <string name="time_format_12h">12-godzinny (Dzień / Noc)</string>
     <string name="chart_period_day">Dzień</string>
     <string name="chart_period_night">Noc</string>
+    <string name="settings_duration_format">Format czasu trwania i odliczania</string>
+    <string name="settings_duration_format_desc">Wybierz, czy czas trwania i odliczanie mają być wyświetlane w minutach czy w formacie hh:mm.</string>
+    <string name="duration_format_minutes">Minuty (np. 75 min)</string>
+    <string name="duration_format_hh_mm">hh:mm (np. 01:15)</string>
+    <string name="duration_minutes_short">%1$d min</string>
+    <string name="duration_minutes_long">%1$d min</string>
 
     <!-- Delete Profile Dialog -->
     <string name="dialog_delete_profile_title">Usunąć profil?</string>
@@ -309,12 +319,17 @@
     <string name="notification_clear_confirm_msg">Czy na pewno chcesz usunąć wszystkie powiadomienia z ostatnich 24 godzin?</string>
     <string name="notification_send_test">Wyślij powiadomienie testowe</string>
     <string name="notification_type_wake">Sen i okno czuwania</string>
+    <string name="notification_type_nap_cap">Limit drzemki</string>
     <string name="notification_type_feed">Karmienie</string>
     <string name="notification_type_test">Alert testowy</string>
     <string name="notification_type_general">Powiadomienie</string>
     <string name="notification_unread_badge">%1$d nieprzeczytane</string>
     <string name="notif_test_title">Powiadomienie testowe</string>
     <string name="notif_test_body">System powiadomień ResidentSleeper działa poprawnie!</string>
+    <string name="notif_nap_cap_title">Osiągnięto limit drzemki</string>
+    <string name="notif_nap_cap_body">Osiągnięto zalecany czas drzemki. Delikatnie obudź dziecko, aby chronić sen nocny.</string>
+    <string name="notif_nap_cap_body_duration">Osiągnięto zalecany czas drzemki (%1$s). Delikatnie obudź dziecko, aby zachować senność przed nocą.</string>
+    <string name="notif_nap_cap_body_catnap_5pm">Osiągnięto limit drzemki pomostowej (koniec do 17:00), aby chronić porę snu nocnego.</string>
     <string name="time_just_now">Przed chwilą</string>
     <string name="time_minutes_ago">%1$d min temu</string>
     <string name="time_hours_ago">%1$d godz. temu</string>
@@ -335,7 +350,7 @@
     <string name="feeding_auto_history_none">Mniej niż 3 karmienia w ostatnich 7 dniach. Zastosowano wytyczną bazową dla wieku dziecka.</string>
     <string name="feeding_auto_apply_btn">Zastosuj rekomendację</string>
     <string name="feeding_interval_custom_chip">%1$s</string>
-    <string name="label_feed_interval_auto">Auto (%1$d min)</string>
+    <string name="label_feed_interval_auto">Auto (%1$s)</string>
     <string name="feeding_auto_status_guideline">Auto: %1$d min (Wytyczna WHO dla wieku — oczekiwanie na dane)</string>
     <string name="feeding_auto_status_dynamic">Auto: %1$d min (Dynamiczne — na podstawie %2$d karmień z 7 dni)</string>
 
@@ -385,5 +400,6 @@
     <string name="sleep_mech_35_38_weeks">Ustalony schemat 2 drzemek, szczyt lęku separacyjnego</string>
     <string name="sleep_mech_39_43_weeks">Konsolidacja głębokiego snu NREM, skracanie 1. drzemki</string>
     <string name="sleep_mech_44_47_weeks">Wydłużenie fazy REM i głębokiego snu NREM (Reguła 3-3-4)</string>
+    <string name="sleep_mech_48_64_weeks">Dwie drzemki; przejście na 1 drzemkę zwykle w 14.–18. miesiącu</string>
     <string name="sleep_mech_48_plus_weeks">Przejście na 1 skonsolidowaną regeneracyjną drzemkę południową</string>
 </resources>

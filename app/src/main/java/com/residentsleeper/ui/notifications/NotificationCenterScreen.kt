@@ -289,6 +289,11 @@ private fun NotificationCard(
             SleepIndigo,
             R.string.notification_type_wake
         )
+        BabyAlarmScheduler.ALERT_TYPE_NAP_CAP -> Triple(
+            Icons.Default.Hotel,
+            SleepIndigo,
+            R.string.notification_type_nap_cap
+        )
         BabyAlarmScheduler.ALERT_TYPE_FEEDING -> Triple(
             Icons.Default.Restaurant,
             NursingPink,

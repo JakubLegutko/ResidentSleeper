@@ -68,6 +68,11 @@ fun EditEventDialog(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val dateTimeFormatter = remember { SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()) }
+    fun formatTimestamp(ts: Long): String {
+        return if (isSameLocalDay(ts, System.currentTimeMillis())) timeFormatter.format(ts)
+        else dateTimeFormatter.format(ts)
+    }
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -180,11 +185,21 @@ fun EditEventDialog(
                     style = MaterialTheme.typography.labelMedium
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                DateSelectorRow(
+                    selectedTimestamp = startTime,
+                    onTimestampChange = { newStart ->
+                        startTime = newStart
+                        if (endTime != null && endTime!! < startTime) {
+                            endTime = startTime
+                        }
+                    }
+                )
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedButton(
                     onClick = { editingTimeMode = "START" },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(timeFormatter.format(startTime))
+                    Text(formatTimestamp(startTime))
                 }
 
                 if (event.type != EventType.DIAPER) {
@@ -194,6 +209,15 @@ fun EditEventDialog(
                         style = MaterialTheme.typography.labelMedium
                     )
                     Spacer(modifier = Modifier.height(4.dp))
+                    if (!isOngoing) {
+                        DateSelectorRow(
+                            selectedTimestamp = endTime ?: startTime,
+                            onTimestampChange = { newEnd ->
+                                endTime = if (newEnd < startTime) startTime else newEnd
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -206,7 +230,7 @@ fun EditEventDialog(
                         ) {
                             Text(
                                 if (isOngoing) stringResource(R.string.entry_ongoing)
-                                else timeFormatter.format(endTime ?: startTime)
+                                else formatTimestamp(endTime ?: startTime)
                             )
                         }
                         FilterChip(

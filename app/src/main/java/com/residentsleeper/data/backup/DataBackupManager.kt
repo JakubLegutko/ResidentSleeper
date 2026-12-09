@@ -48,6 +48,7 @@ object DataBackupManager {
             pObj.put("notifyForOptionalNightFeeds", p.notifyForOptionalNightFeeds)
             pObj.put("gender", p.gender.name)
             pObj.put("use12HourFormat", p.use12HourFormat)
+            pObj.put("useHhMmFormat", p.useHhMmFormat)
             profilesArray.put(pObj)
         }
         root.put("profiles", profilesArray)
@@ -100,7 +101,8 @@ object DataBackupManager {
                     maxRecommendedNightFeeds = pObj.optInt("maxRecommendedNightFeeds", 1),
                     notifyForOptionalNightFeeds = pObj.optBoolean("notifyForOptionalNightFeeds", false),
                     gender = if (!pObj.isNull("gender")) runCatching { Gender.valueOf(pObj.getString("gender")) }.getOrDefault(Gender.UNSPECIFIED) else Gender.UNSPECIFIED,
-                    use12HourFormat = pObj.optBoolean("use12HourFormat", false)
+                    use12HourFormat = pObj.optBoolean("use12HourFormat", false),
+                    useHhMmFormat = pObj.optBoolean("useHhMmFormat", false)
                 )
                 profilesList.add(profile)
             }

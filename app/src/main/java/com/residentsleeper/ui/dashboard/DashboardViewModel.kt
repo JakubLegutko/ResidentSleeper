@@ -16,7 +16,7 @@ import com.residentsleeper.domain.FeedingPredictor
 import com.residentsleeper.domain.FeedingState
 import com.residentsleeper.domain.WakeWindowCalculator
 import com.residentsleeper.domain.WakeWindowState
-import com.residentsleeper.notifications.BabyAlarmScheduler
+import com.residentsleeper.notifications.AlarmRefresher
 import com.residentsleeper.R
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -177,6 +177,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun switchProfile(profileId: Long) {
         viewModelScope.launch {
             repository.switchActiveProfile(profileId)
+            AlarmRefresher.refreshAll(getApplication())
             refreshData()
         }
     }
@@ -184,6 +185,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun addProfile(name: String, birthDate: Long, gender: Gender = Gender.UNSPECIFIED) {
         viewModelScope.launch {
             repository.createProfile(name, birthDate, gender)
+            AlarmRefresher.refreshAll(getApplication())
             refreshData()
         }
     }
@@ -215,44 +217,34 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             if (state.ongoingSleep != null) {
                 // End sleep -> baby wakes up -> start wake window
                 repository.endOngoingSleep(profileId, now)
-
-                // Reschedule wake alerts
-                val dayStart = getStartOfToday(profile.dayStartHour)
-                val dayEnd = getEndOfDay(dayStart)
-                val dayEvents = repository.getEventsInRangeSync(profileId, dayStart, dayEnd)
-                val sevenDaysAgo = now - TimeUnit.DAYS.toMillis(7)
-                val recentWeekEvents = repository.getEventsInRangeSync(profileId, sevenDaysAgo, now)
-                val latestSleep = repository.getLatestEvent(profileId, EventType.SLEEP)
-                val wakeState = WakeWindowCalculator.computeState(profile, latestSleep, null, now, dayEvents, context, recentWeekEvents)
-
-                if (profile.enablePushNotifications && wakeState.alert10MinTimestamp != null) {
-                    val notifTitle = "${profile.name}: ${wakeState.recommendationTitle}"
-                    val notifBody = "${wakeState.recommendationReason}\n\n💡 Tip: ${wakeState.triviaTip}"
-                    BabyAlarmScheduler.scheduleWakeWindowAlert(
-                        context,
-                        wakeState.alert10MinTimestamp,
-                        notifTitle,
-                        notifBody
-                    )
-                }
+                AlarmRefresher.refreshAll(context)
 
                 // Sync to Google Calendar
-                if (profile.enableCalendarSync && profile.selectedCalendarId != null && wakeState.expectedWakeEndTime != null) {
-                    CalendarSyncManager.createCalendarEventWithReminder(
-                        context = context,
-                        calendarId = profile.selectedCalendarId,
-                        title = context.getString(R.string.calendar_activity_end_title, profile.name),
-                        description = context.getString(R.string.calendar_activity_end_desc),
-                        startTimeMillis = wakeState.expectedWakeEndTime,
-                        endTimeMillis = wakeState.expectedWakeEndTime + 30 * 60 * 1000,
-                        reminderMinutes = profile.notifyBeforeMinutes
-                    )
+                if (profile.enableCalendarSync && profile.selectedCalendarId != null) {
+                    val dayStart = getStartOfToday(profile.dayStartHour)
+                    val dayEnd = getEndOfDay(dayStart)
+                    val dayEvents = repository.getEventsInRangeSync(profileId, dayStart, dayEnd)
+                    val sevenDaysAgo = now - TimeUnit.DAYS.toMillis(7)
+                    val recentWeekEvents = repository.getEventsInRangeSync(profileId, sevenDaysAgo, now)
+                    val latestSleep = repository.getLatestEvent(profileId, EventType.SLEEP)
+                    val wakeState = WakeWindowCalculator.computeState(profile, latestSleep, null, now, dayEvents, context, recentWeekEvents)
+                    if (wakeState.expectedWakeEndTime != null) {
+                        CalendarSyncManager.createCalendarEventWithReminder(
+                            context = context,
+                            calendarId = profile.selectedCalendarId,
+                            title = context.getString(R.string.calendar_activity_end_title, profile.name),
+                            description = context.getString(R.string.calendar_activity_end_desc),
+                            startTimeMillis = wakeState.expectedWakeEndTime,
+                            endTimeMillis = wakeState.expectedWakeEndTime + 30 * 60 * 1000,
+                            reminderMinutes = profile.notifyBeforeMinutes
+                        )
+                    }
                 }
             } else {
                 if (state.ongoingNursing != null) return@launch
                 // Start sleep -> baby fell asleep -> cancel wake alerts
                 repository.startSleep(profileId, now)
-                BabyAlarmScheduler.cancelWakeWindowAlert(context)
+                AlarmRefresher.refreshAll(context)
             }
             refreshData()
         }
@@ -273,52 +265,30 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             if (state.ongoingNursing != null) {
                 // End nursing
                 repository.endOngoingNursing(profileId, now)
-
-                // Schedule next feeding alerts after finishing nursing
-                val latestNursing = repository.getLatestEvent(profileId, EventType.NURSING)
-                val sevenDaysAgo = now - TimeUnit.DAYS.toMillis(7)
-                val recentWeekEvents = repository.getEventsInRangeSync(profileId, sevenDaysAgo, now)
-                val feedState = FeedingPredictor.computeState(profile, latestNursing, null, now, recentWeekEvents)
-                val shouldNotify = profile.enablePushNotifications &&
-                    feedState.alert10MinTimestamp != null &&
-                    (!feedState.isOptionalNightFeed || profile.notifyForOptionalNightFeeds)
-
-                if (shouldNotify) {
-                    BabyAlarmScheduler.scheduleFeedingAlert(context, feedState.alert10MinTimestamp!!)
-                } else {
-                    BabyAlarmScheduler.cancelFeedingAlert(context)
-                }
+                AlarmRefresher.refreshAll(context)
             } else {
                 if (state.ongoingSleep != null) return@launch
                 // Start nursing
                 repository.startNursing(profileId, nursingType, amountMl, now)
-
-                // Schedule next feeding alerts
-                val latestNursing = repository.getLatestEvent(profileId, EventType.NURSING)
-                val sevenDaysAgo = now - TimeUnit.DAYS.toMillis(7)
-                val recentWeekEvents = repository.getEventsInRangeSync(profileId, sevenDaysAgo, now)
-                val feedState = FeedingPredictor.computeState(profile, latestNursing, null, now, recentWeekEvents)
-                val shouldNotify = profile.enablePushNotifications &&
-                    feedState.alert10MinTimestamp != null &&
-                    (!feedState.isOptionalNightFeed || profile.notifyForOptionalNightFeeds)
-
-                if (shouldNotify) {
-                    BabyAlarmScheduler.scheduleFeedingAlert(context, feedState.alert10MinTimestamp!!)
-                } else {
-                    BabyAlarmScheduler.cancelFeedingAlert(context)
-                }
+                AlarmRefresher.refreshAll(context)
 
                 // Sync to Google Calendar
-                if (profile.enableCalendarSync && profile.selectedCalendarId != null && feedState.nextFeedEstimateTime != null) {
-                    CalendarSyncManager.createCalendarEventWithReminder(
-                        context = context,
-                        calendarId = profile.selectedCalendarId,
-                        title = context.getString(R.string.calendar_feeding_title, profile.name),
-                        description = context.getString(R.string.calendar_feeding_desc),
-                        startTimeMillis = feedState.nextFeedEstimateTime,
-                        endTimeMillis = feedState.nextFeedEstimateTime + 30 * 60 * 1000,
-                        reminderMinutes = profile.notifyBeforeMinutes
-                    )
+                if (profile.enableCalendarSync && profile.selectedCalendarId != null) {
+                    val latestNursing = repository.getLatestEvent(profileId, EventType.NURSING)
+                    val sevenDaysAgo = now - TimeUnit.DAYS.toMillis(7)
+                    val recentWeekEvents = repository.getEventsInRangeSync(profileId, sevenDaysAgo, now)
+                    val feedState = FeedingPredictor.computeState(profile, latestNursing, null, now, recentWeekEvents)
+                    if (feedState.nextFeedEstimateTime != null) {
+                        CalendarSyncManager.createCalendarEventWithReminder(
+                            context = context,
+                            calendarId = profile.selectedCalendarId,
+                            title = context.getString(R.string.calendar_feeding_title, profile.name),
+                            description = context.getString(R.string.calendar_feeding_desc),
+                            startTimeMillis = feedState.nextFeedEstimateTime,
+                            endTimeMillis = feedState.nextFeedEstimateTime + 30 * 60 * 1000,
+                            reminderMinutes = profile.notifyBeforeMinutes
+                        )
+                    }
                 }
             }
             refreshData()
@@ -336,6 +306,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun updateEvent(event: BabyEvent) {
         viewModelScope.launch {
             repository.updateEvent(event)
+            AlarmRefresher.refreshAll(getApplication())
             refreshData()
         }
     }
@@ -343,6 +314,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteEvent(event: BabyEvent) {
         viewModelScope.launch {
             repository.deleteEvent(event)
+            AlarmRefresher.refreshAll(getApplication())
             refreshData()
         }
     }

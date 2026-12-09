@@ -70,7 +70,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
                     val startToday = getStartOfDay(System.currentTimeMillis(), startHour)
                     val endToday = getEndOfDay(System.currentTimeMillis(), startHour)
                     val events = repository.getEventsInRangeSync(profile.id, startToday, endToday)
-                    val summary = StatisticsCalculator.calculateDailySummary(startToday, events)
+                    val summary = StatisticsCalculator.calculateDailySummary(startToday, events, profile)
                     _uiState.value = _uiState.value.copy(
                         activeProfile = profile,
                         dailySummary = summary,
@@ -79,7 +79,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 ReviewPeriod.WEEKLY -> {
-                    val summaries = loadPastDaysSummaries(profile.id, 7, startHour)
+                    val summaries = loadPastDaysSummaries(profile, 7)
                     val aggregated = StatisticsCalculator.aggregateSummaries(getApplication<Application>().getString(R.string.review_past_7_days), summaries)
                     _uiState.value = _uiState.value.copy(
                         activeProfile = profile,
@@ -89,7 +89,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 ReviewPeriod.MONTHLY -> {
-                    val summaries = loadPastDaysSummaries(profile.id, 30, startHour)
+                    val summaries = loadPastDaysSummaries(profile, 30)
                     val aggregated = StatisticsCalculator.aggregateSummaries(getApplication<Application>().getString(R.string.review_past_30_days), summaries)
                     _uiState.value = _uiState.value.copy(
                         activeProfile = profile,
@@ -102,9 +102,10 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private suspend fun loadPastDaysSummaries(profileId: Long, daysCount: Int, startHour: Int = 7): List<DailySummary> {
+    private suspend fun loadPastDaysSummaries(profile: BabyProfile, daysCount: Int): List<DailySummary> {
         val list = mutableListOf<DailySummary>()
         val cal = Calendar.getInstance()
+        val startHour = profile.dayStartHour
 
         for (i in (daysCount - 1) downTo 0) {
             val targetCal = Calendar.getInstance().apply {
@@ -113,8 +114,8 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
             }
             val start = getStartOfDay(targetCal.timeInMillis, startHour)
             val end = getEndOfDay(targetCal.timeInMillis, startHour)
-            val events = repository.getEventsInRangeSync(profileId, start, end)
-            list.add(StatisticsCalculator.calculateDailySummary(start, events))
+            val events = repository.getEventsInRangeSync(profile.id, start, end)
+            list.add(StatisticsCalculator.calculateDailySummary(start, events, profile))
         }
         return list
     }
