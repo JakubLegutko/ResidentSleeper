@@ -25,8 +25,8 @@
     <string name="btn_diaper_both">Pee &amp; Poo</string>
     <string name="btn_diaper_count_today">%1$d today</string>
     <string name="btn_diaper_count_day">%1$d this day</string>
-    <string name="btn_progress_remaining">%1$d / %2$d min (%3$dm left)</string>
-    <string name="btn_progress_overdue">%1$d / %2$d min (+%3$dm)</string>
+    <string name="btn_progress_remaining">%1$s / %2$s (%3$s left)</string>
+    <string name="btn_progress_overdue">%1$s / %2$s (+%3$s)</string>
 
     <!-- Dialogs -->
     <string name="dialog_time_adjust_title">Select Time</string>
@@ -226,6 +226,7 @@
 
     <!-- Dialog component strings -->
     <string name="dialog_selected_time">Selected Time: %1$s</string>
+    <string name="dialog_change_date">Change date</string>
     <string name="dialog_quick_offsets">Quick Offsets:</string>
     <string name="dialog_select_method">Select Method / Side:</string>
     <string name="dialog_method_side">Method / Side:</string>
@@ -237,12 +238,12 @@
     <!-- 24-Hour Clock Chart Center strings -->
     <string name="state_sleeping">😴 Sleeping</string>
     <string name="state_awake">👶 Awake</string>
-    <string name="state_wake_duration">%1$d min</string>
-    <string name="state_window_ends_in">Window ends: in %1$d m</string>
-    <string name="state_overdue_by">Overdue: by %1$d m</string>
+    <string name="state_wake_duration">%1$s</string>
+    <string name="state_window_ends_in">Window ends: in %1$s</string>
+    <string name="state_overdue_by">Overdue: by %1$s</string>
     <string name="state_nursing_now">🍼 Nursing now</string>
-    <string name="state_next_feed_in">Next feed: in %1$d m</string>
-    <string name="state_next_feed_optional">Next feed: in %1$d m (Optional)</string>
+    <string name="state_next_feed_in">Next feed: in %1$s</string>
+    <string name="state_next_feed_optional">Next feed: in %1$s (Optional)</string>
     <string name="state_night_feed_optional">🌙 Night feed: Optional (On demand)</string>
     <string name="state_feed_due_now">Feed due now!</string>
 
@@ -252,12 +253,13 @@
     <string name="rec_title_midday_nap">Next: Restorative Midday Nap</string>
     <string name="rec_title_bridge_catnap">Next: Bridge Catnap</string>
     <string name="rec_title_bedtime">Next: Bedtime Ritual</string>
+    <string name="rec_title_night_wake">Night Waking</string>
 
     <string name="rec_duration_morning_nap">%1$d min (Morning Nap)</string>
     <string name="rec_duration_midday_nap_hours">%1$d hours (Core Restorative Nap)</string>
     <string name="rec_duration_midday_nap_hours_mins">%1$dh %2$dm (Core Restorative Nap)</string>
     <string name="rec_duration_bridge_catnap">%1$d min (Bridge Catnap — end by 5:00 PM)</string>
-    <string name="rec_duration_bedtime">%1$d hours (Overnight Consolidated Sleep)</string>
+    <string name="rec_duration_bedtime">%1$s hours (Overnight Consolidated Sleep)</string>
 
     <string name="rec_reason_sleep_target">Target duration: %1$s</string>
     <string name="rec_reason_custom_window">Using custom wake window setting (%1$dm).</string>
@@ -269,6 +271,7 @@
     <string name="rec_reason_bridge">Bridge catnap to prevent overtiredness before evening bedtime.</string>
     <string name="rec_reason_bedtime_final">Final wake window before night sleep.</string>
     <string name="rec_reason_early_bedtime">Daytime sleep deficit (%1$dm vs %2$sh target). Earlier bedtime recommended to prevent overtiredness.</string>
+    <string name="rec_reason_night_wake">Night waking – keep lights dim and calm; settle back to sleep when drowsy. No wake-window countdown at night.</string>
 
     <!-- Age bracket strings -->
     <string name="age_bracket_0_4">0–4 Weeks (Newborn)</string>
@@ -282,7 +285,8 @@
     <string name="age_bracket_35_38">35–38 Weeks (~9 Months)</string>
     <string name="age_bracket_39_43">39–43 Weeks (~10 Months)</string>
     <string name="age_bracket_44_47">44–47 Weeks (~11 Months)</string>
-    <string name="age_bracket_48_plus">48+ Weeks (12+ Months)</string>
+    <string name="age_bracket_48_64">48–64 Weeks (11–15 Months)</string>
+    <string name="age_bracket_65_plus">65+ Weeks (15+ Months)</string>
 
     <!-- 12-Hour Format & Day/Night Chart -->
     <string name="settings_time_format">Time &amp; Chart Format</string>
@@ -291,6 +295,12 @@
     <string name="time_format_12h">12-Hour (Day / Night)</string>
     <string name="chart_period_day">Day</string>
     <string name="chart_period_night">Night</string>
+    <string name="settings_duration_format">Elapsed &amp; Remaining Time Format</string>
+    <string name="settings_duration_format_desc">Choose whether elapsed and countdown times are shown in minutes or hh:mm format.</string>
+    <string name="duration_format_minutes">Minutes (e.g. 75 min)</string>
+    <string name="duration_format_hh_mm">hh:mm (e.g. 01:15)</string>
+    <string name="duration_minutes_short">%1$d m</string>
+    <string name="duration_minutes_long">%1$d min</string>
 
     <!-- Delete Profile Dialog -->
     <string name="dialog_delete_profile_title">Delete Profile?</string>
@@ -309,12 +319,17 @@
     <string name="notification_clear_confirm_msg">Are you sure you want to clear all notifications from the last 24 hours?</string>
     <string name="notification_send_test">Send test notification</string>
     <string name="notification_type_wake">Sleep &amp; Wake Window</string>
+    <string name="notification_type_nap_cap">Nap Cap Reminder</string>
     <string name="notification_type_feed">Feeding</string>
     <string name="notification_type_test">Test Alert</string>
     <string name="notification_type_general">Alert</string>
     <string name="notification_unread_badge">%1$d unread</string>
     <string name="notif_test_title">Test Alert</string>
     <string name="notif_test_body">ResidentSleeper alert system is active and ready!</string>
+    <string name="notif_nap_cap_title">Nap Cap Reached</string>
+    <string name="notif_nap_cap_body">Recommended nap duration reached. Gently wake baby to protect nighttime sleep.</string>
+    <string name="notif_nap_cap_body_duration">Recommended nap duration (%1$s) reached. Gently wake baby to protect bedtime sleep pressure.</string>
+    <string name="notif_nap_cap_body_catnap_5pm">Bridge catnap cap reached (end by 5:00 PM) to protect evening bedtime.</string>
     <string name="time_just_now">Just now</string>
     <string name="time_minutes_ago">%1$dm ago</string>
     <string name="time_hours_ago">%1$dh ago</string>
@@ -335,7 +350,7 @@
     <string name="feeding_auto_history_none">Fewer than 3 feedings logged in the last 7 days. Standard age-based recommendation set.</string>
     <string name="feeding_auto_apply_btn">Apply Recommendation</string>
     <string name="feeding_interval_custom_chip">%1$s</string>
-    <string name="label_feed_interval_auto">Auto (%1$dm)</string>
+    <string name="label_feed_interval_auto">Auto (%1$s)</string>
     <string name="feeding_auto_status_guideline">Auto: %1$d min (WHO age baseline — awaiting data)</string>
     <string name="feeding_auto_status_dynamic">Auto: %1$d min (Dynamic — based on %2$d feeds in 7 days)</string>
 
@@ -385,5 +400,6 @@
     <string name="sleep_mech_35_38_weeks">Established 2-nap routine, separation anxiety peak</string>
     <string name="sleep_mech_39_43_weeks">Consolidation of deep NREM sleep, capping nap 1</string>
     <string name="sleep_mech_44_47_weeks">Lengthening of REM and deep NREM sleep (Rule 3-3-4)</string>
+    <string name="sleep_mech_48_64_weeks">Two naps; 2→1 transition usually 14–18 months</string>
     <string name="sleep_mech_48_plus_weeks">Transition to 1 consolidated restorative midday nap</string>
 </resources>

@@ -6,17 +6,23 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 
+/**
+ * Schedules and cancels exact system alarms for the currently active baby profile.
+ * Single fixed request codes are used intentionally so only the active profile has active alarms.
+ */
 object BabyAlarmScheduler {
 
     const val EXTRA_ALERT_TYPE = "EXTRA_ALERT_TYPE"
     const val EXTRA_ALERT_TITLE = "EXTRA_ALERT_TITLE"
     const val EXTRA_ALERT_BODY = "EXTRA_ALERT_BODY"
     const val ALERT_TYPE_WAKE_WINDOW = "ALERT_TYPE_WAKE_WINDOW"
+    const val ALERT_TYPE_NAP_CAP = "ALERT_TYPE_NAP_CAP"
     const val ALERT_TYPE_FEEDING = "ALERT_TYPE_FEEDING"
     const val ALERT_TYPE_TEST = "ALERT_TYPE_TEST"
 
     private const val REQUEST_CODE_WAKE = 1001
     private const val REQUEST_CODE_FEED = 1002
+    private const val REQUEST_CODE_NAP_CAP = 1003
 
     fun triggerTestAlert(context: Context, customTitle: String? = null, customBody: String? = null) {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
@@ -39,6 +45,20 @@ object BabyAlarmScheduler {
 
     fun cancelWakeWindowAlert(context: Context) {
         cancelAlarm(context, ALERT_TYPE_WAKE_WINDOW, REQUEST_CODE_WAKE)
+    }
+
+    fun scheduleNapCapAlert(
+        context: Context,
+        triggerTimeMillis: Long,
+        customTitle: String? = null,
+        customBody: String? = null
+    ) {
+        if (triggerTimeMillis <= System.currentTimeMillis()) return
+        scheduleAlarm(context, triggerTimeMillis, ALERT_TYPE_NAP_CAP, REQUEST_CODE_NAP_CAP, customTitle, customBody)
+    }
+
+    fun cancelNapCapAlert(context: Context) {
+        cancelAlarm(context, ALERT_TYPE_NAP_CAP, REQUEST_CODE_NAP_CAP)
     }
 
     fun scheduleFeedingAlert(context: Context, triggerTimeMillis: Long) {

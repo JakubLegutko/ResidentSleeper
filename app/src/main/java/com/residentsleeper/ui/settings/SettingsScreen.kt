@@ -735,6 +735,34 @@ fun SettingsScreen(
                             label = { Text(stringResource(R.string.time_format_12h)) }
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = stringResource(R.string.settings_duration_format),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_duration_format_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = !state.activeProfile.useHhMmFormat,
+                            onClick = { viewModel.updateDurationFormat(false) },
+                            label = { Text(stringResource(R.string.duration_format_minutes)) }
+                        )
+                        FilterChip(
+                            selected = state.activeProfile.useHhMmFormat,
+                            onClick = { viewModel.updateDurationFormat(true) },
+                            label = { Text(stringResource(R.string.duration_format_hh_mm)) }
+                        )
+                    }
                 }
             }
 

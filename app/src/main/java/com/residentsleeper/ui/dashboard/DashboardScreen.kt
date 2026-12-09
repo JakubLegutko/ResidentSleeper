@@ -101,11 +101,13 @@ import com.residentsleeper.ui.theme.DiaperPooWarm
 import com.residentsleeper.ui.theme.NursingPink
 import com.residentsleeper.ui.theme.SleepIndigo
 import com.residentsleeper.ui.theme.WakeMint
+import com.residentsleeper.util.DurationFormatUtils
 import java.text.SimpleDateFormat
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import java.util.Calendar
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -129,6 +131,7 @@ fun DashboardScreen(
     var editingEvent by remember { mutableStateOf<BabyEvent?>(null) }
 
     val is12Hour = state.activeProfile.use12HourFormat
+    val isHhMm = state.activeProfile.useHhMmFormat
     val nightStartMillis = state.selectedDayStart + 12 * 3600 * 1000L
     var selectedDayPeriod by remember(state.selectedDayStart) {
         val now = System.currentTimeMillis()
@@ -265,6 +268,7 @@ fun DashboardScreen(
                 dayStartHour = state.activeProfile.dayStartHour,
                 is12Hour = is12Hour,
                 dayPeriod = selectedDayPeriod,
+                useHhMmFormat = isHhMm,
                 sizeDp = 324.dp,
                 strokeWidthDp = 38.dp
             )
@@ -304,10 +308,14 @@ fun DashboardScreen(
                     sleepProgress = (sleepElapsedMillis.toFloat() / (sleepTargetMinutes * 60_000f)).coerceIn(0f, 1f)
                     val overdueMin = maxOf(0, sleepElapsedMin - sleepTargetMinutes)
                     val remainingMin = maxOf(0, sleepTargetMinutes - sleepElapsedMin)
+                    val elapsedStr = if (isHhMm) DurationFormatUtils.formatShort(sleepElapsedMin.toLong(), true) else "$sleepElapsedMin"
+                    val targetStr = if (isHhMm) DurationFormatUtils.formatShort(sleepTargetMinutes.toLong(), true) else "$sleepTargetMinutes min"
                     sleepSubtitle = if (overdueMin > 0) {
-                        stringResource(R.string.btn_progress_overdue, sleepElapsedMin, sleepTargetMinutes, overdueMin)
+                        val diffStr = if (isHhMm) DurationFormatUtils.formatShort(overdueMin.toLong(), true) else "${overdueMin}m"
+                        stringResource(R.string.btn_progress_overdue, elapsedStr, targetStr, diffStr)
                     } else {
-                        stringResource(R.string.btn_progress_remaining, sleepElapsedMin, sleepTargetMinutes, remainingMin)
+                        val diffStr = if (isHhMm) DurationFormatUtils.formatShort(remainingMin.toLong(), true) else "${remainingMin}m"
+                        stringResource(R.string.btn_progress_remaining, elapsedStr, targetStr, diffStr)
                     }
                 } else {
                     sleepProgress = null
@@ -376,10 +384,14 @@ fun DashboardScreen(
                     nursingProgress = (nursingElapsedMillis.toFloat() / (nursingTargetMinutes * 60_000f)).coerceIn(0f, 1f)
                     val overdueMin = maxOf(0, nursingElapsedMin - nursingTargetMinutes)
                     val remainingMin = maxOf(0, nursingTargetMinutes - nursingElapsedMin)
+                    val elapsedStr = if (isHhMm) DurationFormatUtils.formatShort(nursingElapsedMin.toLong(), true) else "$nursingElapsedMin"
+                    val targetStr = if (isHhMm) DurationFormatUtils.formatShort(nursingTargetMinutes.toLong(), true) else "$nursingTargetMinutes min"
                     nursingSubtitle = if (overdueMin > 0) {
-                        stringResource(R.string.btn_progress_overdue, nursingElapsedMin, nursingTargetMinutes, overdueMin)
+                        val diffStr = if (isHhMm) DurationFormatUtils.formatShort(overdueMin.toLong(), true) else "${overdueMin}m"
+                        stringResource(R.string.btn_progress_overdue, elapsedStr, targetStr, diffStr)
                     } else {
-                        stringResource(R.string.btn_progress_remaining, nursingElapsedMin, nursingTargetMinutes, remainingMin)
+                        val diffStr = if (isHhMm) DurationFormatUtils.formatShort(remainingMin.toLong(), true) else "${remainingMin}m"
+                        stringResource(R.string.btn_progress_remaining, elapsedStr, targetStr, diffStr)
                     }
                 } else {
                     nursingProgress = null
@@ -491,7 +503,13 @@ fun DashboardScreen(
                     floatingFeedbackText = "+1",
                     floatingFeedbackColor = DiaperPeeCyan,
                     modifier = Modifier.weight(1f),
-                    onClick = { viewModel.onDiaperClick(DiaperType.PEE) },
+                    onClick = {
+                        if (state.isToday) {
+                            viewModel.onDiaperClick(DiaperType.PEE)
+                        } else {
+                            showDiaperTimeAdjustDialog = DiaperType.PEE
+                        }
+                    },
                     onLongClick = { showDiaperTimeAdjustDialog = DiaperType.PEE }
                 )
 
@@ -507,7 +525,13 @@ fun DashboardScreen(
                     floatingFeedbackText = "+1",
                     floatingFeedbackColor = DiaperPooWarm,
                     modifier = Modifier.weight(1f),
-                    onClick = { viewModel.onDiaperClick(DiaperType.POO) },
+                    onClick = {
+                        if (state.isToday) {
+                            viewModel.onDiaperClick(DiaperType.POO)
+                        } else {
+                            showDiaperTimeAdjustDialog = DiaperType.POO
+                        }
+                    },
                     onLongClick = { showDiaperTimeAdjustDialog = DiaperType.POO }
                 )
             }
@@ -532,8 +556,13 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val targetWakeText = if (isHhMm) {
+                            DurationFormatUtils.formatShort(state.wakeWindowState.recommendedWakeWindowMinutes.toLong(), true)
+                        } else {
+                            "${state.wakeWindowState.recommendedWakeWindowMinutes} min"
+                        }
                         Text(
-                            text = "${state.wakeWindowState.recommendedWakeWindowMinutes} min",
+                            text = targetWakeText,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -544,10 +573,20 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val intervalVal = state.feedingState.effectiveIntervalMinutes
                         val intervalDisplay = if (state.feedingState.isAutoInterval) {
-                            stringResource(R.string.label_feed_interval_auto, state.feedingState.effectiveIntervalMinutes)
+                            val formattedInterval = if (isHhMm) {
+                                DurationFormatUtils.formatShort(intervalVal.toLong(), true)
+                            } else {
+                                "${intervalVal}m"
+                            }
+                            stringResource(R.string.label_feed_interval_auto, formattedInterval)
                         } else {
-                            "${state.feedingState.effectiveIntervalMinutes} min"
+                            if (isHhMm) {
+                                DurationFormatUtils.formatShort(intervalVal.toLong(), true)
+                            } else {
+                                "$intervalVal min"
+                            }
                         }
                         Text(
                             text = intervalDisplay,
@@ -690,6 +729,7 @@ fun DashboardScreen(
                                     event = event,
                                     selectedDayStart = state.selectedDayStart,
                                     timeFormat = timeFormat,
+                                    isHhMm = isHhMm,
                                     onEditClick = { editingEvent = event }
                                 )
                             }
@@ -719,10 +759,32 @@ fun DashboardScreen(
         )
     }
 
+    val dialogInitialTimestamp = remember(state.isToday, state.selectedDayStart, state.selectedDayEnd, state.activeProfile.dayStartHour, showSleepTimeAdjustDialog, showNursingTimeAdjustDialog, showDiaperTimeAdjustDialog) {
+        val now = System.currentTimeMillis()
+        if (state.isToday) {
+            now
+        } else {
+            val nowCal = Calendar.getInstance().apply { timeInMillis = now }
+            val dayCal = Calendar.getInstance().apply {
+                timeInMillis = state.selectedDayStart
+                if (nowCal.get(Calendar.HOUR_OF_DAY) < state.activeProfile.dayStartHour) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+                set(Calendar.HOUR_OF_DAY, nowCal.get(Calendar.HOUR_OF_DAY))
+                set(Calendar.MINUTE, nowCal.get(Calendar.MINUTE))
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val maxAllowed = minOf(state.selectedDayEnd, now)
+            dayCal.timeInMillis.coerceIn(state.selectedDayStart, maxOf(state.selectedDayStart, maxAllowed))
+        }
+    }
+
     if (showSleepTimeAdjustDialog) {
         val ongoing = state.ongoingSleep
         TimeAdjustDialog(
             title = if (ongoing != null) stringResource(R.string.dialog_adjust_wake_up) else stringResource(R.string.dialog_adjust_sleep_start),
+            initialTimestamp = dialogInitialTimestamp,
             onDismiss = { showSleepTimeAdjustDialog = false },
             onTimeSelected = { adjustedTimestamp ->
                 showSleepTimeAdjustDialog = false
@@ -735,6 +797,7 @@ fun DashboardScreen(
         val isNursing = state.ongoingNursing != null
         TimeAdjustDialog(
             title = if (isNursing) stringResource(R.string.dialog_adjust_nursing_end) else stringResource(R.string.dialog_adjust_nursing_start),
+            initialTimestamp = dialogInitialTimestamp,
             onDismiss = { showNursingTimeAdjustDialog = false },
             onTimeSelected = { adjustedTimestamp ->
                 showNursingTimeAdjustDialog = false
@@ -766,6 +829,7 @@ fun DashboardScreen(
     showDiaperTimeAdjustDialog?.let { diaperType ->
         DiaperTimeAdjustDialog(
             initialDiaperType = diaperType,
+            initialTimestamp = dialogInitialTimestamp,
             onDismiss = { showDiaperTimeAdjustDialog = null },
             onConfirm = { selectedType, adjustedTimestamp ->
                 viewModel.onDiaperClick(selectedType, adjustedTimestamp)
@@ -1087,6 +1151,7 @@ private fun TimelineEntryRow(
     event: BabyEvent,
     selectedDayStart: Long,
     timeFormat: SimpleDateFormat,
+    isHhMm: Boolean = false,
     onEditClick: () -> Unit
 ) {
     val isOvernightFromYesterday = event.startTime < selectedDayStart
@@ -1123,9 +1188,13 @@ private fun TimelineEntryRow(
         timeFormat.format(event.startTime)
     } else if (event.endTime != null) {
         val durationMins = TimeUnit.MILLISECONDS.toMinutes(maxOf(0L, event.endTime - event.startTime))
-        val h = durationMins / 60
-        val m = durationMins % 60
-        val durStr = if (h > 0) "${h}h ${m}m" else "${m}m"
+        val durStr = if (isHhMm) {
+            DurationFormatUtils.formatShort(durationMins, true)
+        } else {
+            val h = durationMins / 60
+            val m = durationMins % 60
+            if (h > 0) "${h}h ${m}m" else "${m}m"
+        }
         "${timeFormat.format(event.startTime)} - ${timeFormat.format(event.endTime)} ($durStr)"
     } else {
         "${timeFormat.format(event.startTime)} (${stringResource(R.string.entry_ongoing)})"

@@ -25,15 +25,22 @@ data class FeedingState(
 
 object FeedingPredictor {
 
-    fun getNightWindowStart(currentTime: Long): Long {
+    fun getNightWindowStart(currentTime: Long, profile: BabyProfile? = null): Long {
+        val (bedHour, bedMin, dayStartHour) = if (profile != null) {
+            val ageWeeks = WakeWindowCalculator.calculateAgeInWeeks(profile.birthTimestamp, currentTime)
+            val schedule = LittleOnesSleepScheduleDatabase.getScheduleForAge(ageWeeks)
+            Triple(schedule.bedtimeStartHour, schedule.bedtimeStartMinute, profile.dayStartHour)
+        } else {
+            Triple(19, 0, 7)
+        }
         val cal = Calendar.getInstance().apply {
             timeInMillis = currentTime
             val hour = get(Calendar.HOUR_OF_DAY)
-            if (hour < 7) {
+            if (hour < dayStartHour) {
                 add(Calendar.DAY_OF_YEAR, -1)
             }
-            set(Calendar.HOUR_OF_DAY, 19)
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, bedHour)
+            set(Calendar.MINUTE, bedMin)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
@@ -47,8 +54,8 @@ object FeedingPredictor {
         currentTime: Long = System.currentTimeMillis(),
         recentEvents: List<BabyEvent> = emptyList()
     ): FeedingState {
-        val isNight = StatisticsCalculator.isNightHour(currentTime)
-        val nightStart = getNightWindowStart(currentTime)
+        val isNight = StatisticsCalculator.isNightHour(currentTime, profile)
+        val nightStart = getNightWindowStart(currentTime, profile)
 
         val nightFeedsCount = if (recentEvents.isNotEmpty()) {
             recentEvents.count { event ->
@@ -60,7 +67,8 @@ object FeedingPredictor {
             if (latestNursing != null && latestNursing.startTime >= nightStart && latestNursing.startTime <= currentTime) 1 else 0
         }
 
-        val isOptional = isNight && (nightFeedsCount >= profile.maxRecommendedNightFeeds)
+        val ageDays = TimeUnit.MILLISECONDS.toDays(maxOf(0L, currentTime - profile.birthTimestamp)).toInt()
+        val isOptional = isNight && ageDays >= 120 && (nightFeedsCount >= profile.maxRecommendedNightFeeds)
 
         val isAuto = profile.customFeedingIntervalMinutes == null
         val calculationResult = if (isAuto) {

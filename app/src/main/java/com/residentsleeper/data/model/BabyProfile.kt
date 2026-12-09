@@ -21,5 +21,6 @@ data class BabyProfile(
     val maxRecommendedNightFeeds: Int = 1,    // 1 feed recommended at night; subsequent feeds optional
     val notifyForOptionalNightFeeds: Boolean = false, // Whether to alert for optional night feeds
     val gender: Gender = Gender.UNSPECIFIED,
-    val use12HourFormat: Boolean = false
+    val use12HourFormat: Boolean = false,
+    val useHhMmFormat: Boolean = false
 )

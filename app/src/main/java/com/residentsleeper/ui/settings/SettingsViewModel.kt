@@ -23,6 +23,7 @@ import com.residentsleeper.domain.FeedingIntervalCalculationResult
 import com.residentsleeper.domain.FeedingPredictor
 import com.residentsleeper.domain.WakeWindowCalculationResult
 import com.residentsleeper.domain.WakeWindowCalculator
+import com.residentsleeper.notifications.AlarmRefresher
 import java.util.concurrent.TimeUnit
 
 data class SettingsUiState(
@@ -91,6 +92,7 @@ class SettingsViewModel(
         flushPendingNameSave()
         viewModelScope.launch {
             repository.switchActiveProfile(profileId)
+            AlarmRefresher.refreshAll(getApplication())
             loadProfile()
         }
     }
@@ -99,6 +101,7 @@ class SettingsViewModel(
         flushPendingNameSave()
         viewModelScope.launch {
             repository.createProfile(name, birthDate, gender)
+            AlarmRefresher.refreshAll(getApplication())
             loadProfile()
         }
     }
@@ -119,6 +122,7 @@ class SettingsViewModel(
         flushPendingNameSave()
         viewModelScope.launch {
             repository.deleteProfile(profileId)
+            AlarmRefresher.refreshAll(getApplication())
             loadProfile()
         }
     }
@@ -245,11 +249,16 @@ class SettingsViewModel(
         updateActiveProfile { it.copy(use12HourFormat = use12Hour) }
     }
 
+    fun updateDurationFormat(useHhMm: Boolean) {
+        updateActiveProfile { it.copy(useHhMmFormat = useHhMm) }
+    }
+
     private fun updateActiveProfile(block: (BabyProfile) -> BabyProfile) {
         viewModelScope.launch {
             val current = _uiState.value.activeProfile
             val updated = block(current)
             repository.updateProfile(updated)
+            AlarmRefresher.refreshAll(getApplication())
             _uiState.value = _uiState.value.copy(activeProfile = updated)
             loadProfile()
         }
@@ -270,6 +279,7 @@ class SettingsViewModel(
             try {
                 val backupData = DataBackupManager.importFromJson(jsonString)
                 repository.importBackup(backupData, replaceAll)
+                AlarmRefresher.refreshAll(getApplication())
                 loadProfile()
                 onComplete(true)
             } catch (e: Exception) {
