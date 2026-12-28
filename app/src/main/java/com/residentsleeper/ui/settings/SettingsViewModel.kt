@@ -10,6 +10,9 @@ import com.residentsleeper.data.local.AppDatabase
 import com.residentsleeper.data.model.BabyProfile
 import com.residentsleeper.data.model.Gender
 import com.residentsleeper.data.repository.BabyRepository
+import com.residentsleeper.data.sync.FirestoreSyncManager
+import com.residentsleeper.data.sync.SyncUiState
+import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,12 +47,17 @@ class SettingsViewModel(
 
     constructor(application: Application) : this(application, null)
 
+    private val syncManager: FirestoreSyncManager? = if (customRepository == null) {
+        FirestoreSyncManager.getInstance(application)
+    } else null
+
     private val repository: BabyRepository = customRepository ?: run {
         val db = AppDatabase.getDatabase(application)
-        BabyRepository(db.babyEventDao(), db.babyProfileDao(), db.appNotificationDao())
+        BabyRepository(db.babyEventDao(), db.babyProfileDao(), db.appNotificationDao(), syncManager)
     }
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    val syncState: StateFlow<SyncUiState> = syncManager?.syncState ?: MutableStateFlow(SyncUiState())
 
     init {
         loadProfile()
@@ -281,6 +289,63 @@ class SettingsViewModel(
 
     fun clearBackupMessage() {
         _uiState.value = _uiState.value.copy(backupMessage = null)
+    }
+
+    // --- Family Cloud Sync ---
+
+    fun signInWithGoogle(activityContext: Context) {
+        viewModelScope.launch {
+            syncManager?.signInWithGoogle(activityContext)
+            loadProfile()
+        }
+    }
+
+    fun createHousehold() {
+        viewModelScope.launch {
+            syncManager?.createHousehold()
+            loadProfile()
+        }
+    }
+
+    fun requestJoinHousehold(code: String) {
+        viewModelScope.launch {
+            syncManager?.requestJoinHousehold(code)
+            loadProfile()
+        }
+    }
+
+    fun confirmJoinHousehold(code: String, replaceLocal: Boolean) {
+        viewModelScope.launch {
+            syncManager?.joinHouseholdConfirmed(code, replaceLocal)
+            loadProfile()
+        }
+    }
+
+    fun dismissPendingJoin() {
+        syncManager?.dismissPendingJoin()
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            syncManager?.syncNow()
+            loadProfile()
+        }
+    }
+
+    fun leaveHousehold() {
+        viewModelScope.launch {
+            syncManager?.leaveHousehold()
+        }
+    }
+
+    fun signOut(context: Context) {
+        viewModelScope.launch {
+            syncManager?.signOut(context)
+        }
+    }
+
+    fun clearSyncError() {
+        syncManager?.clearError()
     }
 
     override fun onCleared() {

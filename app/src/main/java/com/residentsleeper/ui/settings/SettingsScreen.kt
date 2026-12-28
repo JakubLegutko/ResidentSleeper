@@ -91,6 +91,7 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val syncState by viewModel.syncState.collectAsState()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val dateFormatter = remember { SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()) }
@@ -807,6 +808,20 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // Family Cloud Sync Section
+            FamilySyncSection(
+                syncState = syncState,
+                onSignInClick = { viewModel.signInWithGoogle(context) },
+                onCreateHouseholdClick = { viewModel.createHousehold() },
+                onJoinHouseholdClick = { code -> viewModel.requestJoinHousehold(code) },
+                onConfirmJoin = { code, replaceLocal -> viewModel.confirmJoinHousehold(code, replaceLocal) },
+                onDismissPendingJoin = { viewModel.dismissPendingJoin() },
+                onSyncNowClick = { viewModel.syncNow() },
+                onLeaveHouseholdClick = { viewModel.leaveHousehold() },
+                onSignOutClick = { viewModel.signOut(context) },
+                onClearError = { viewModel.clearSyncError() }
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
         }

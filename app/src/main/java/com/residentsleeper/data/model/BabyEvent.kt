@@ -3,12 +3,14 @@ package com.residentsleeper.data.model
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 @Entity(
     tableName = "baby_events",
     indices = [
         Index(value = ["babyProfileId", "startTime"]),
-        Index(value = ["babyProfileId", "type"])
+        Index(value = ["babyProfileId", "type"]),
+        Index(value = ["syncId"], unique = true)
     ]
 )
 data class BabyEvent(
@@ -22,5 +24,8 @@ data class BabyEvent(
     val diaperType: DiaperType? = null,
     val amountMl: Int? = null,      // For bottle feeding
     val note: String? = null,
-    val calendarEventId: Long? = null // Sync ID with Google Calendar if synced
+    val calendarEventId: Long? = null, // Sync ID with Google Calendar if synced
+    val syncId: String = UUID.randomUUID().toString(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
 )

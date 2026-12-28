@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1030313350791",
+    "project_id": "residentsleeper-db",
+    "storage_bucket": "residentsleeper-db.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1030313350791:android:745615693e80cccc4dca22",
+        "android_client_info": {
+          "package_name": "com.residentsleeper"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1030313350791-61aken5tdi0pmb19euo3bpjg2f9gjuuv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.residentsleeper",
+            "certificate_hash": "e93407a8dc006e1c461fbc0e7e0136f88d3161c3"
+          }
+        },
+        {
+          "client_id": "1030313350791-5g1sa307idlosdnuoh4blqr4ipvb603d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQVhtXcrEXpM19ayrtaRTrv5xwDp3bO1g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1030313350791-5g1sa307idlosdnuoh4blqr4ipvb603d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

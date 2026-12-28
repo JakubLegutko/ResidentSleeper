@@ -12,13 +12,15 @@ import com.residentsleeper.data.model.DiaperType
 import com.residentsleeper.data.model.EventType
 import com.residentsleeper.data.model.Gender
 import com.residentsleeper.data.model.NursingType
+import com.residentsleeper.data.sync.SyncPushCallback
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 class BabyRepository(
     private val eventDao: BabyEventDao,
     private val profileDao: BabyProfileDao,
-    private val notificationDao: AppNotificationDao? = null
+    private val notificationDao: AppNotificationDao? = null,
+    private val syncCallback: SyncPushCallback? = null
 ) {
     val activeProfileFlow: Flow<BabyProfile?> = profileDao.getActiveProfileFlow()
     val allProfilesFlow: Flow<List<BabyProfile>> = profileDao.getAllProfiles()
@@ -52,25 +54,32 @@ class BabyRepository(
     }
 
     suspend fun createProfile(name: String, birthTimestamp: Long, gender: Gender = Gender.UNSPECIFIED): Long {
+        val now = System.currentTimeMillis()
         val newProfile = BabyProfile(
             name = name,
             birthTimestamp = birthTimestamp,
             isActive = false,
-            gender = gender
+            gender = gender,
+            updatedAt = now
         )
         val id = profileDao.insert(newProfile)
         switchActiveProfile(id)
+        syncCallback?.onProfileChanged(id)
         return id
     }
 
     suspend fun updateProfile(profile: BabyProfile) {
-        profileDao.update(profile)
+        val stamped = profile.copy(updatedAt = System.currentTimeMillis())
+        profileDao.update(stamped)
+        syncCallback?.onProfileChanged(stamped.id)
     }
 
     suspend fun deleteProfile(profileId: Long) {
         val profile = profileDao.getProfileById(profileId) ?: return
-        profileDao.delete(profile)
-        eventDao.deleteEventsForProfile(profileId)
+        val now = System.currentTimeMillis()
+        profileDao.softDelete(profile.id, now)
+        eventDao.softDeleteEventsForProfile(profileId, now)
+        syncCallback?.onBulkLocalChange()
 
         // If the deleted profile was active, activate the first remaining profile
         val remaining = profileDao.getAllProfilesSync()
@@ -113,15 +122,21 @@ class BabyRepository(
     }
 
     suspend fun insertEvent(event: BabyEvent): Long {
-        return eventDao.insert(event)
+        val stamped = event.copy(updatedAt = System.currentTimeMillis())
+        val id = eventDao.insert(stamped)
+        syncCallback?.onEventChanged(id)
+        return id
     }
 
     suspend fun updateEvent(event: BabyEvent) {
-        eventDao.update(event)
+        val stamped = event.copy(updatedAt = System.currentTimeMillis())
+        eventDao.update(stamped)
+        syncCallback?.onEventChanged(stamped.id)
     }
 
     suspend fun deleteEvent(event: BabyEvent) {
-        eventDao.delete(event)
+        eventDao.softDelete(event.id, System.currentTimeMillis())
+        syncCallback?.onEventChanged(event.id)
     }
 
     // --- High-level logging actions (bound to profile) ---
@@ -132,16 +147,20 @@ class BabyRepository(
             babyProfileId = profileId,
             type = EventType.SLEEP,
             startTime = startTime,
-            endTime = null
+            endTime = null,
+            updatedAt = System.currentTimeMillis()
         )
-        return eventDao.insert(event)
+        val id = eventDao.insert(event)
+        syncCallback?.onEventChanged(id)
+        return id
     }
 
     suspend fun endOngoingSleep(profileId: Long, endTime: Long = System.currentTimeMillis()) {
         val ongoing = eventDao.getOngoingEvent(profileId, EventType.SLEEP)
         if (ongoing != null) {
             val adjustedEnd = if (endTime < ongoing.startTime) ongoing.startTime else endTime
-            eventDao.update(ongoing.copy(endTime = adjustedEnd))
+            eventDao.update(ongoing.copy(endTime = adjustedEnd, updatedAt = System.currentTimeMillis()))
+            syncCallback?.onEventChanged(ongoing.id)
         }
     }
 
@@ -150,9 +169,12 @@ class BabyRepository(
             babyProfileId = profileId,
             type = EventType.SLEEP,
             startTime = startTime,
-            endTime = maxOf(startTime, endTime)
+            endTime = maxOf(startTime, endTime),
+            updatedAt = System.currentTimeMillis()
         )
-        return eventDao.insert(event)
+        val id = eventDao.insert(event)
+        syncCallback?.onEventChanged(id)
+        return id
     }
 
     suspend fun startNursing(
@@ -168,16 +190,20 @@ class BabyRepository(
             startTime = startTime,
             endTime = null,
             nursingType = nursingType,
-            amountMl = amountMl
+            amountMl = amountMl,
+            updatedAt = System.currentTimeMillis()
         )
-        return eventDao.insert(event)
+        val id = eventDao.insert(event)
+        syncCallback?.onEventChanged(id)
+        return id
     }
 
     suspend fun endOngoingNursing(profileId: Long, endTime: Long = System.currentTimeMillis()) {
         val ongoing = eventDao.getOngoingEvent(profileId, EventType.NURSING)
         if (ongoing != null) {
             val adjustedEnd = if (endTime < ongoing.startTime) ongoing.startTime else endTime
-            eventDao.update(ongoing.copy(endTime = adjustedEnd))
+            eventDao.update(ongoing.copy(endTime = adjustedEnd, updatedAt = System.currentTimeMillis()))
+            syncCallback?.onEventChanged(ongoing.id)
         }
     }
 
@@ -194,9 +220,12 @@ class BabyRepository(
             startTime = startTime,
             endTime = maxOf(startTime, endTime),
             nursingType = nursingType,
-            amountMl = amountMl
+            amountMl = amountMl,
+            updatedAt = System.currentTimeMillis()
         )
-        return eventDao.insert(event)
+        val id = eventDao.insert(event)
+        syncCallback?.onEventChanged(id)
+        return id
     }
 
     suspend fun logDiaper(
@@ -209,9 +238,12 @@ class BabyRepository(
             type = EventType.DIAPER,
             startTime = timestamp,
             endTime = timestamp,
-            diaperType = diaperType
+            diaperType = diaperType,
+            updatedAt = System.currentTimeMillis()
         )
-        return eventDao.insert(event)
+        val id = eventDao.insert(event)
+        syncCallback?.onEventChanged(id)
+        return id
     }
 
     // --- Backup & Data Portability ---
@@ -248,6 +280,7 @@ class BabyRepository(
                 profileDao.setActiveProfile(all.first().id)
             }
         }
+        syncCallback?.onBulkLocalChange()
     }
 
     // --- Notification Centre ---

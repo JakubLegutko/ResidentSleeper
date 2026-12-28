@@ -14,6 +14,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
+import com.residentsleeper.data.sync.FirestoreSyncManager
 import com.residentsleeper.ui.dashboard.DashboardScreen
 import com.residentsleeper.ui.dashboard.DashboardViewModel
 import com.residentsleeper.ui.notifications.NotificationCenterScreen
@@ -34,6 +35,16 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        FirestoreSyncManager.getInstance(this).startForegroundSync()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        FirestoreSyncManager.getInstance(this).stopForegroundSync()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
