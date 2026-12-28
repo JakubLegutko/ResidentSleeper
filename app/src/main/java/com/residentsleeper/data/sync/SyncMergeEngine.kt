@@ -7,6 +7,7 @@ import com.residentsleeper.data.model.EventType
 import com.residentsleeper.data.model.Gender
 import com.residentsleeper.data.model.NursingType
 import java.security.SecureRandom
+import java.util.Calendar
 
 sealed class ProfileMergeAction {
     data class InsertLocal(val profile: BabyProfile) : ProfileMergeAction()
@@ -126,6 +127,20 @@ object SyncMergeEngine {
         }
 
         return EventMergeAction.NoOp
+    }
+
+    /**
+     * Identifies when an unsynced local profile represents the same child as a remote profile
+     * (case-insensitive trimmed name + same calendar birth date) so Merge adopts the remote
+     * syncId instead of creating a duplicate child profile.
+     */
+    fun isSameChildProfile(local: BabyProfile, remote: RemoteProfileDto): Boolean {
+        if (local.isDeleted || remote.isDeleted) return false
+        if (!local.name.trim().equals(remote.name.trim(), ignoreCase = true)) return false
+        val localCal = Calendar.getInstance().apply { timeInMillis = local.birthTimestamp }
+        val remoteCal = Calendar.getInstance().apply { timeInMillis = remote.birthTimestamp }
+        return localCal.get(Calendar.YEAR) == remoteCal.get(Calendar.YEAR) &&
+            localCal.get(Calendar.DAY_OF_YEAR) == remoteCal.get(Calendar.DAY_OF_YEAR)
     }
 }
 

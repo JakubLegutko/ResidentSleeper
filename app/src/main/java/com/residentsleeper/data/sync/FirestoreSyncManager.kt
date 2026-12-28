@@ -129,6 +129,29 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
                 val memberUids = (householdDoc.get("memberUids") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
                 if (householdDoc.exists() && user.uid in memberUids) {
                     val info = parseHouseholdInfo(householdId, householdDoc.data ?: emptyMap())
+                    val alreadyConnectedLocally = prefs.householdId == householdId
+
+                    if (!alreadyConnectedLocally) {
+                        val localEventCount = eventDao.getActiveEventCount()
+                        if (localEventCount > 0 && info.inviteCode.isNotBlank()) {
+                            // Local data exists on this device -> prompt Replace vs Merge before syncing
+                            _syncState.update {
+                                it.copy(
+                                    pendingJoinCode = info.inviteCode,
+                                    status = SyncStatus.DISCONNECTED,
+                                    errorMessage = null
+                                )
+                            }
+                            return
+                        } else {
+                            // Fresh install / empty default profile -> replace cleanly so no dummy profile is uploaded
+                            syncMutex.withLock {
+                                eventDao.deleteAll()
+                                profileDao.deleteAll()
+                            }
+                        }
+                    }
+
                     prefs.householdId = householdId
                     prefs.inviteCode = info.inviteCode
                     _syncState.update {
@@ -579,8 +602,23 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
 
     private suspend fun applyRemoteProfiles(householdId: String, remoteProfiles: List<RemoteProfileDto>) {
         syncMutex.withLock {
+            val remoteSyncIds = remoteProfiles.map { it.syncId }.toSet()
             for (remote in remoteProfiles) {
-                val local = profileDao.getProfileBySyncId(remote.syncId)
+                var local = profileDao.getProfileBySyncId(remote.syncId)
+
+                // If no exact syncId match, check if an unsynced local profile represents the same child
+                // (same name + birth date) so Merge adopts the remote syncId instead of duplicating.
+                if (local == null && !remote.isDeleted) {
+                    val candidate = profileDao.getAllProfilesSync().firstOrNull { existing ->
+                        existing.syncId !in remoteSyncIds && SyncMergeEngine.isSameChildProfile(existing, remote)
+                    }
+                    if (candidate != null) {
+                        val adopted = candidate.copy(syncId = remote.syncId)
+                        profileDao.update(adopted)
+                        local = adopted
+                    }
+                }
+
                 when (val action = SyncMergeEngine.mergeProfile(local, remote)) {
                     is ProfileMergeAction.InsertLocal -> profileDao.insert(action.profile)
                     is ProfileMergeAction.UpdateLocal -> profileDao.update(action.profile)

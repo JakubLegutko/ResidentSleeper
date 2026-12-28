@@ -197,4 +197,26 @@ class SyncMergeEngineTest {
         assertThat(formatted[3]).isEqualTo('-')
         assertThat(InviteCodeGenerator.normalize(" $formatted ")).isEqualTo(code)
     }
+
+    @Test
+    fun `isSameChildProfile matches case-insensitive name on same birth date`() {
+        val local = BabyProfile(
+            name = "  Leo ",
+            birthTimestamp = 1_700_000_000_000L,
+            syncId = "local-uuid"
+        )
+        val remoteSame = RemoteProfileDto(
+            syncId = "remote-uuid",
+            name = "leo",
+            birthTimestamp = 1_700_000_060_000L // 1 min later, same calendar day
+        )
+        val remoteDifferentDay = remoteSame.copy(birthTimestamp = 1_700_000_000_000L + 2 * 86_400_000L)
+        val remoteDifferentName = remoteSame.copy(name = "Mia")
+        val remoteDeleted = remoteSame.copy(isDeleted = true)
+
+        assertThat(SyncMergeEngine.isSameChildProfile(local, remoteSame)).isTrue()
+        assertThat(SyncMergeEngine.isSameChildProfile(local, remoteDifferentDay)).isFalse()
+        assertThat(SyncMergeEngine.isSameChildProfile(local, remoteDifferentName)).isFalse()
+        assertThat(SyncMergeEngine.isSameChildProfile(local, remoteDeleted)).isFalse()
+    }
 }
