@@ -77,34 +77,51 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 val now = System.currentTimeMillis()
+                migrateTableForSync(db, "baby_profile", "index_baby_profile_syncId", now)
+                migrateTableForSync(db, "baby_events", "index_baby_events_syncId", now)
+            }
 
-                db.execSQL("ALTER TABLE `baby_profile` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE `baby_profile` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE `baby_profile` ADD COLUMN `isDeleted` INTEGER NOT NULL DEFAULT 0")
-                db.query("SELECT `id` FROM `baby_profile`").use { cursor ->
+            private fun migrateTableForSync(
+                db: SupportSQLiteDatabase,
+                tableName: String,
+                indexName: String,
+                now: Long
+            ) {
+                val existingCols = mutableSetOf<String>()
+                db.query("PRAGMA table_info(`$tableName`)").use { cursor ->
+                    val nameIdx = cursor.getColumnIndex("name")
                     while (cursor.moveToNext()) {
-                        val id = cursor.getLong(0)
-                        db.execSQL(
-                            "UPDATE `baby_profile` SET `syncId` = ?, `updatedAt` = ? WHERE `id` = ?",
-                            arrayOf<Any>(UUID.randomUUID().toString(), now, id)
-                        )
+                        if (nameIdx >= 0) existingCols.add(cursor.getString(nameIdx))
                     }
                 }
-                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_baby_profile_syncId` ON `baby_profile` (`syncId`)")
+                if ("syncId" !in existingCols) {
+                    db.execSQL("ALTER TABLE `$tableName` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                }
+                if ("updatedAt" !in existingCols) {
+                    db.execSQL("ALTER TABLE `$tableName` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                }
+                if ("isDeleted" !in existingCols) {
+                    db.execSQL("ALTER TABLE `$tableName` ADD COLUMN `isDeleted` INTEGER NOT NULL DEFAULT 0")
+                }
 
-                db.execSQL("ALTER TABLE `baby_events` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE `baby_events` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE `baby_events` ADD COLUMN `isDeleted` INTEGER NOT NULL DEFAULT 0")
-                db.query("SELECT `id` FROM `baby_events`").use { cursor ->
+                // Collect IDs and close cursor BEFORE updating rows
+                val rowIds = mutableListOf<Long>()
+                db.query("SELECT `id` FROM `$tableName` WHERE `syncId` = '' OR `syncId` IS NULL").use { cursor ->
                     while (cursor.moveToNext()) {
-                        val id = cursor.getLong(0)
-                        db.execSQL(
-                            "UPDATE `baby_events` SET `syncId` = ?, `updatedAt` = ? WHERE `id` = ?",
-                            arrayOf<Any>(UUID.randomUUID().toString(), now, id)
-                        )
+                        rowIds.add(cursor.getLong(0))
                     }
                 }
-                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_baby_events_syncId` ON `baby_events` (`syncId`)")
+                val stmt = db.compileStatement("UPDATE `$tableName` SET `syncId` = ?, `updatedAt` = ? WHERE `id` = ?")
+                for (id in rowIds) {
+                    stmt.clearBindings()
+                    stmt.bindString(1, UUID.randomUUID().toString())
+                    stmt.bindLong(2, now)
+                    stmt.bindLong(3, id)
+                    stmt.executeUpdateDelete()
+                }
+                stmt.close()
+
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `$indexName` ON `$tableName` (`syncId`)")
             }
         }
 
