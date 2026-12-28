@@ -10,6 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.residentsleeper.data.model.AppNotification
 import com.residentsleeper.data.model.BabyEvent
 import com.residentsleeper.data.model.BabyProfile
+import java.util.UUID
 
 @Database(
     entities = [BabyEvent::class, BabyProfile::class, AppNotification::class],
@@ -75,44 +76,34 @@ abstract class AppDatabase : RoomDatabase() {
 
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE baby_profile ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE baby_profile ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE baby_profile ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
-                db.execSQL(
-                    """
-                    UPDATE baby_profile
-                    SET syncId = lower(
-                        hex(randomblob(4)) || '-' ||
-                        hex(randomblob(2)) || '-4' ||
-                        substr(hex(randomblob(2)), 2) || '-' ||
-                        substr('89ab', abs(random()) % 4 + 1, 1) ||
-                        substr(hex(randomblob(2)), 2) || '-' ||
-                        hex(randomblob(6))
-                    )
-                    WHERE syncId = ''
-                    """.trimIndent()
-                )
-                db.execSQL("UPDATE baby_profile SET updatedAt = strftime('%s','now') * 1000 WHERE updatedAt = 0")
+                val now = System.currentTimeMillis()
+
+                db.execSQL("ALTER TABLE `baby_profile` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `baby_profile` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `baby_profile` ADD COLUMN `isDeleted` INTEGER NOT NULL DEFAULT 0")
+                db.query("SELECT `id` FROM `baby_profile`").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(0)
+                        db.execSQL(
+                            "UPDATE `baby_profile` SET `syncId` = ?, `updatedAt` = ? WHERE `id` = ?",
+                            arrayOf<Any>(UUID.randomUUID().toString(), now, id)
+                        )
+                    }
+                }
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_baby_profile_syncId` ON `baby_profile` (`syncId`)")
 
-                db.execSQL("ALTER TABLE baby_events ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE baby_events ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE baby_events ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
-                db.execSQL(
-                    """
-                    UPDATE baby_events
-                    SET syncId = lower(
-                        hex(randomblob(4)) || '-' ||
-                        hex(randomblob(2)) || '-4' ||
-                        substr(hex(randomblob(2)), 2) || '-' ||
-                        substr('89ab', abs(random()) % 4 + 1, 1) ||
-                        substr(hex(randomblob(2)), 2) || '-' ||
-                        hex(randomblob(6))
-                    )
-                    WHERE syncId = ''
-                    """.trimIndent()
-                )
-                db.execSQL("UPDATE baby_events SET updatedAt = strftime('%s','now') * 1000 WHERE updatedAt = 0")
+                db.execSQL("ALTER TABLE `baby_events` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `baby_events` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `baby_events` ADD COLUMN `isDeleted` INTEGER NOT NULL DEFAULT 0")
+                db.query("SELECT `id` FROM `baby_events`").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(0)
+                        db.execSQL(
+                            "UPDATE `baby_events` SET `syncId` = ?, `updatedAt` = ? WHERE `id` = ?",
+                            arrayOf<Any>(UUID.randomUUID().toString(), now, id)
+                        )
+                    }
+                }
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_baby_events_syncId` ON `baby_events` (`syncId`)")
             }
         }
