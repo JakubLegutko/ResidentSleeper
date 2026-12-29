@@ -1,18 +1,26 @@
 package com.residentsleeper.update
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.residentsleeper.BuildConfig
+import com.residentsleeper.data.backup.DataBackupManager
+import com.residentsleeper.data.local.AppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 sealed class UpdateCheckResult {
     data class UpdateAvailable(val info: AppUpdateInfo) : UpdateCheckResult()
@@ -36,6 +44,68 @@ object AppUpdateManager {
     private const val CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L // 12 hours
 
     fun currentVersionName(): String = BuildConfig.VERSION_NAME
+
+    /**
+     * Exports all active profiles and events to a JSON backup file before applying an update.
+     * - On Android 10+ (API 29+), saves directly into `Downloads/ResidentSleeper/` via MediaStore
+     *   (zero permissions needed, survives app uninstall, directly selectable in Import Backup).
+     * - Also keeps an app-private fallback copy in `filesDir/pre_update_backups/` (keeps latest 5).
+     * Returns a human-readable location string on success.
+     */
+    suspend fun createPreUpdateBackup(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val db = AppDatabase.getDatabase(context)
+            val profiles = db.babyProfileDao().getAllProfilesSync()
+            val events = db.babyEventDao().getAllEvents()
+            val json = DataBackupManager.exportToJson(profiles, events)
+
+            val stamp = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
+            val safeVer = BuildConfig.VERSION_NAME.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val fileName = "ResidentSleeper_PreUpdate_v${safeVer}_$stamp.json"
+
+            // Always save an internal safety copy (pruned to last 5)
+            val internalDir = File(context.filesDir, "pre_update_backups").apply { mkdirs() }
+            File(internalDir, fileName).writeText(json, Charsets.UTF_8)
+            internalDir.listFiles()
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(5)
+                ?.forEach { it.delete() }
+
+            // Save user-accessible copy in Downloads/ResidentSleeper/ on Android 10+ (survives uninstall)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/ResidentSleeper")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    resolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    }
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    return@withContext Result.success("Downloads/ResidentSleeper/$fileName")
+                }
+            }
+
+            // Fallback for Android 8-9: app external Documents/backups
+            val externalDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+            if (externalDir != null) {
+                val backupDir = File(externalDir, "backups").apply { mkdirs() }
+                val outFile = File(backupDir, fileName)
+                outFile.writeText(json, Charsets.UTF_8)
+                return@withContext Result.success("Documents/backups/$fileName")
+            }
+
+            Result.success(fileName)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
     fun skipVersion(context: Context, versionTag: String) {
         context.applicationContext

@@ -453,6 +453,7 @@
     <string name="update_dialog_title">Update Available (%1$s)</string>
     <string name="update_dialog_versions">Installed: v%1$s → New: %2$s</string>
     <string name="update_downloading_progress">Downloading update… %1$d%%</string>
+    <string name="update_backup_saved">Safety backup saved: %1$s</string>
     <string name="update_download_failed">Failed to download update APK.</string>
     <string name="update_permission_hint">Allow "Install unknown apps" for ResidentSleeper in Android Settings, then return here and tap Install.</string>
     <string name="update_btn_download_install">Update Now</string>

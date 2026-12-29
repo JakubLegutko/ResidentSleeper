@@ -46,6 +46,7 @@ fun AppUpdateDialog(
     var isDownloading by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
+    var backupLocation by remember { mutableStateOf<String?>(null) }
     var needsPermissionHint by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -118,6 +119,14 @@ fun AppUpdateDialog(
                     )
                 }
 
+                if (!backupLocation.isNullOrBlank()) {
+                    Text(
+                        text = stringResource(R.string.update_backup_saved, backupLocation!!),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
                 if (needsPermissionHint) {
                     Text(
                         text = stringResource(R.string.update_permission_hint),
@@ -150,6 +159,9 @@ fun AppUpdateDialog(
                         errorMessage = null
                         needsPermissionHint = false
                         scope.launch {
+                            val backupResult = AppUpdateManager.createPreUpdateBackup(context)
+                            backupResult.onSuccess { loc -> backupLocation = loc }
+
                             val result = AppUpdateManager.downloadApk(context, updateInfo) { p ->
                                 progress = p
                             }
