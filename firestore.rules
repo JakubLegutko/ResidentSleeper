@@ -38,11 +38,13 @@ service cloud.firestore {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
     }
 
-    // Expiring invite code lookup: exact-code get allowed only while unexpired; listing all codes is denied
+    // Expiring invite code lookup: exact-code get allowed only while unexpired (or non-existent check); listing is denied
     match /inviteCodes/{code} {
       allow get: if isSignedIn()
-        && resource.data.expiresAt is int
-        && resource.data.expiresAt > request.time.toMillis();
+        && (
+          resource == null
+          || (resource.data.expiresAt is int && resource.data.expiresAt > request.time.toMillis())
+        );
       allow list: if false;
       allow create: if isSignedIn()
         && request.resource.data.createdByUid == request.auth.uid
