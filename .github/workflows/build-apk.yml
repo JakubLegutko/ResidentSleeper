@@ -38,22 +38,6 @@ jobs:
           fi
           echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 --decode > app/google-services.json
 
-      - name: Run Unit Tests
-        run: |
-          ./gradlew testDebugUnitTest --continue || {
-            echo "::error::Unit tests failed! Displaying failure details:"
-            find app/build/test-results/testDebugUnitTest/ -name "*.xml" -exec grep -H -n -C 5 "<failure" {} + || true
-            exit 1
-          }
-
-      - name: Upload Test Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: unit-test-report
-          path: app/build/reports/tests/testDebugUnitTest/
-          retention-days: 7
-
       - name: Compute Version from Release Tag
         id: version
         run: |
@@ -76,6 +60,22 @@ jobs:
           echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
           echo "version_code=$VER_CODE" >> "$GITHUB_OUTPUT"
           echo "Resolved versionName=$CLEAN_VER, versionCode=$VER_CODE (from tag $TAG)"
+
+      - name: Run Unit Tests
+        run: |
+          ./gradlew testDebugUnitTest -PappVersionName="${{ steps.version.outputs.version_name }}" -PappVersionCode="${{ steps.version.outputs.version_code }}" --continue || {
+            echo "::error::Unit tests failed! Displaying failure details:"
+            find app/build/test-results/testDebugUnitTest/ -name "*.xml" -exec grep -H -n -C 5 "<failure" {} + || true
+            exit 1
+          }
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          retention-days: 7
 
       - name: Build Release & Debug APKs
         run: ./gradlew assembleRelease assembleDebug -PappVersionName="${{ steps.version.outputs.version_name }}" -PappVersionCode="${{ steps.version.outputs.version_code }}" --stacktrace

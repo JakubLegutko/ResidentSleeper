@@ -81,7 +81,7 @@ fun AppUpdateDialog(
                 Text(
                     text = stringResource(
                         R.string.update_dialog_versions,
-                        AppUpdateManager.currentVersionName(),
+                        AppUpdateManager.currentVersionName(context),
                         updateInfo.versionTag
                     ),
                     style = MaterialTheme.typography.labelMedium,

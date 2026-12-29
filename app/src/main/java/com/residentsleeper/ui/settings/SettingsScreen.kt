@@ -878,7 +878,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_current_version, AppUpdateManager.currentVersionName()),
+                        text = stringResource(R.string.settings_current_version, AppUpdateManager.currentVersionName(context)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
