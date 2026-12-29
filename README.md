@@ -32,11 +32,21 @@ ResidentSleeper is a native Android application built with **Jetpack Compose**, 
    - **Poo Diaper Button**: One-shot instant logging. Long-press for time adjustment.
 
 5. **Predictive Wake Window Engine**:
-   - Automatically adapts wake window duration based on baby's age in weeks (derived from birth date):
-     - **0–4 weeks**: 50 minutes (45–60 min range)
-     - **5–8 weeks**: 65 minutes (60–75 min range)
-     - **9–12 weeks**: 80 minutes (75–90 min range)
-     - **13–16 weeks**: 100 minutes (90–120 min range)
+   - Automatically adapts midday wake window baseline and safe bounds based on baby's age in weeks (derived from birth date), plus personalized rolling median adjustment from daytime wake cycles:
+     - **0–4 weeks**: 60 min (35–60 min range)
+     - **5–8 weeks**: 80 min (60–90 min range)
+     - **9–12 weeks**: 100 min (75–120 min range)
+     - **13–16 weeks**: 120 min (75–140 min range)
+     - **17–21 weeks**: 135 min (90–150 min range)
+     - **22–25 weeks**: 150 min (120–175 min range)
+     - **26–30 weeks**: 165 min (135–210 min range)
+     - **31–34 weeks**: 180 min (150–210 min range)
+     - **35–38 weeks**: 180 min (150–220 min range)
+     - **39–43 weeks**: 195 min (165–240 min range)
+     - **44–47 weeks**: 205 min (180–240 min range)
+     - **48–64 weeks**: 225 min (180–270 min range)
+     - **65+ weeks**: 300 min (270–360 min range)
+   - Distinguishes overnight sleep and night wakings from daytime naps (suppressing wake-window alarms during night wakings).
    - Supports manual override in Settings.
    - Senses when wake window is ending and triggers soothing reminder before overtiredness occurs.
 

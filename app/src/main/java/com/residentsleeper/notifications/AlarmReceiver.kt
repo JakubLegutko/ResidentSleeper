@@ -39,6 +39,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 context.getString(R.string.notif_wake_window_body),
                 1001
             )
+            BabyAlarmScheduler.ALERT_TYPE_NAP_CAP -> Triple(
+                context.getString(R.string.notif_nap_cap_title),
+                context.getString(R.string.notif_nap_cap_body),
+                1004
+            )
             BabyAlarmScheduler.ALERT_TYPE_FEEDING -> Triple(
                 context.getString(R.string.notif_feeding_title),
                 context.getString(R.string.notif_feeding_body),

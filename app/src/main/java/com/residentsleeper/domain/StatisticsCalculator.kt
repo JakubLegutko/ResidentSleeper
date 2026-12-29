@@ -1,6 +1,7 @@
 package com.residentsleeper.domain
 
 import com.residentsleeper.data.model.BabyEvent
+import com.residentsleeper.data.model.BabyProfile
 import com.residentsleeper.data.model.DiaperType
 import com.residentsleeper.data.model.EventType
 import java.util.Calendar
@@ -40,24 +41,57 @@ data class AggregatedReview(
 object StatisticsCalculator {
 
     /**
-     * Determines whether a timestamp falls into night sleep hours (19:00 - 07:00).
+     * Determines whether a timestamp falls into night sleep hours.
+     * Defaults to 19:00–07:00 when no schedule/profile bounds are supplied.
      */
-    fun isNightHour(timestamp: Long): Boolean {
+    fun isNightHour(
+        timestamp: Long,
+        nightStartMinutes: Int = 19 * 60,
+        nightEndMinutes: Int = 7 * 60
+    ): Boolean {
         val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
-        val hour = cal.get(Calendar.HOUR_OF_DAY)
-        return hour >= 19 || hour < 7
+        val minuteOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return if (nightStartMinutes > nightEndMinutes) {
+            minuteOfDay >= nightStartMinutes || minuteOfDay < nightEndMinutes
+        } else {
+            minuteOfDay in nightStartMinutes until nightEndMinutes
+        }
+    }
+
+    /**
+     * Determines whether a timestamp falls into night sleep hours using the baby's
+     * age-appropriate bedtime start and configured [BabyProfile.dayStartHour].
+     */
+    fun isNightHour(timestamp: Long, profile: BabyProfile): Boolean {
+        val ageWeeks = WakeWindowCalculator.calculateAgeInWeeks(profile.birthTimestamp, timestamp)
+        val schedule = LittleOnesSleepScheduleDatabase.getScheduleForAge(ageWeeks)
+        val nightStart = schedule.bedtimeStartHour * 60 + schedule.bedtimeStartMinute
+        val nightEnd = profile.dayStartHour * 60
+        return isNightHour(timestamp, nightStart, nightEnd)
     }
 
     /**
      * Calculates the daily summary for a list of events belonging to a 24-hour day.
+     * When [profile] is provided, night bounds follow the baby's age schedule bedtime and dayStartHour.
      */
-    fun calculateDailySummary(dayStartMillis: Long, events: List<BabyEvent>): DailySummary {
+    fun calculateDailySummary(
+        dayStartMillis: Long,
+        events: List<BabyEvent>,
+        profile: BabyProfile? = null
+    ): DailySummary {
         val dayEndMillis = dayStartMillis + TimeUnit.HOURS.toMillis(24) - 1
+
+        val (nightStartMinutes, nightEndMinutes) = if (profile != null) {
+            val ageWeeks = WakeWindowCalculator.calculateAgeInWeeks(profile.birthTimestamp, dayStartMillis)
+            val schedule = LittleOnesSleepScheduleDatabase.getScheduleForAge(ageWeeks)
+            (schedule.bedtimeStartHour * 60 + schedule.bedtimeStartMinute) to (profile.dayStartHour * 60)
+        } else {
+            (19 * 60) to (7 * 60)
+        }
 
         var totalSleepMillis = 0L
         var daySleepMillis = 0L
         var nightSleepMillis = 0L
-        var napCount = 0
 
         var feedingCount = 0
         var nightFeedingCount = 0
@@ -81,20 +115,16 @@ object StatisticsCalculator {
                         val dur = clampedEnd - clampedStart
                         totalSleepMillis += dur
 
-                        if (isNightHour(clampedStart)) {
+                        if (isNightHour(clampedStart, nightStartMinutes, nightEndMinutes)) {
                             nightSleepMillis += dur
                         } else {
                             daySleepMillis += dur
                         }
                     }
-
-                    if (!isNightHour(event.startTime)) {
-                        napCount++
-                    }
                 }
                 EventType.NURSING -> {
                     feedingCount++
-                    if (isNightHour(event.startTime)) {
+                    if (isNightHour(event.startTime, nightStartMinutes, nightEndMinutes)) {
                         nightFeedingCount++
                     }
                     val end = event.endTime ?: event.startTime
@@ -117,13 +147,16 @@ object StatisticsCalculator {
             }
         }
 
-        // Calculate wake windows between consecutive sleep events
+        // Merge brief (<10m) split naps before counting naps and computing wake windows
+        val mergedSleep = WakeWindowCalculator.mergeSplitSleeps(sleepEvents)
+        val napCount = mergedSleep.count { !isNightHour(it.startTime, nightStartMinutes, nightEndMinutes) }
+
+        // Calculate wake windows between consecutive merged sleep events
         var totalWakeMillis = 0L
         var wakeCount = 0
-        val sortedSleep = sleepEvents.sortedBy { it.startTime }
-        for (i in 0 until sortedSleep.size - 1) {
-            val currentSleepEnd = sortedSleep[i].endTime ?: sortedSleep[i].startTime
-            val nextSleepStart = sortedSleep[i + 1].startTime
+        for (i in 0 until mergedSleep.size - 1) {
+            val currentSleepEnd = mergedSleep[i].endTime ?: mergedSleep[i].startTime
+            val nextSleepStart = mergedSleep[i + 1].startTime
             if (nextSleepStart > currentSleepEnd) {
                 totalWakeMillis += (nextSleepStart - currentSleepEnd)
                 wakeCount++
@@ -145,7 +178,8 @@ object StatisticsCalculator {
             totalBottleMl = totalBottleMl,
             diaperPeeCount = peeCount,
             diaperPooCount = pooCount,
-            averageWakeWindowMinutes = avgWakeMinutes
+            averageWakeWindowMinutes = avgWakeMinutes,
+            nightFeedingCount = nightFeedingCount
         )
     }
 

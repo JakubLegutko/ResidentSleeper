@@ -66,16 +66,16 @@ object FeedingScheduleDatabase {
             dominantMechanism = "Dynamiczny wzrost laktacji i żołądka",
             dominantMechanismRes = R.string.feeding_mech_4_14_days
         ),
-        // 2.–8. tydzień: 7–10 karmień, odstęp co 2.5–3.5 h, porcja 90–120 ml
+        // 2.–8. tydzień: 8–12 karmień, odstęp co 2–3.5 h, porcja 90–120 ml
         FeedingScheduleBracket(
             minAgeDays = 15,
             maxAgeDays = 56,
             ageBracketLabel = "2.–8. tydzień",
             ageBracketLabelRes = R.string.feeding_bracket_2_8_weeks,
-            minIntervalMinutes = 150,
+            minIntervalMinutes = 120,
             maxIntervalMinutes = 210,
-            defaultIntervalMinutes = 180, // 3.0 h
-            recommendedFeedsPerDay = "7–10",
+            defaultIntervalMinutes = 165, // 2h 45m
+            recommendedFeedsPerDay = "8–12",
             typicalFormulaPortionMl = "90–120 ml",
             dominantMechanism = "Stabilizacja laktacji, skoki rozwojowe",
             dominantMechanismRes = R.string.feeding_mech_2_8_weeks

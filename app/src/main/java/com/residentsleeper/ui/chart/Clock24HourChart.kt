@@ -38,6 +38,8 @@ import com.residentsleeper.ui.theme.DiaperPeeCyan
 import com.residentsleeper.ui.theme.DiaperPooWarm
 import com.residentsleeper.ui.theme.NursingPink
 import com.residentsleeper.ui.theme.RingBackgroundDark
+import com.residentsleeper.util.DurationFormatUtils
+import kotlin.math.abs
 import com.residentsleeper.ui.theme.RingBackgroundLight
 import com.residentsleeper.ui.theme.SleepIndigo
 import com.residentsleeper.ui.theme.SleepIndigoGradientEnd
@@ -59,6 +61,7 @@ fun Clock24HourChart(
     dayStartHour: Int = 7,
     is12Hour: Boolean = false,
     dayPeriod: DayPeriod = DayPeriod.DAY,
+    useHhMmFormat: Boolean = false,
     modifier: Modifier = Modifier,
     sizeDp: Dp = 324.dp,
     strokeWidthDp: Dp = 38.dp
@@ -311,17 +314,27 @@ fun Clock24HourChart(
                     fontWeight = FontWeight.Bold,
                     color = WakeMint
                 )
+                val wakeDurFormatted = if (useHhMmFormat) {
+                    DurationFormatUtils.formatShort(wakeState.wakeDurationMinutes, true)
+                } else {
+                    stringResource(R.string.state_wake_duration, "${wakeState.wakeDurationMinutes} min")
+                }
                 Text(
-                    text = stringResource(R.string.state_wake_duration, wakeState.wakeDurationMinutes),
+                    text = wakeDurFormatted,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold
                 )
                 if (wakeState.minutesUntilWakeEnd != null) {
                     val remaining = wakeState.minutesUntilWakeEnd
-                    val statusText = if (remaining >= 0) {
-                        stringResource(R.string.state_window_ends_in, remaining)
+                    val formattedRemaining = if (useHhMmFormat) {
+                        DurationFormatUtils.formatShort(abs(remaining), true)
                     } else {
-                        stringResource(R.string.state_overdue_by, -remaining)
+                        stringResource(R.string.duration_minutes_short, abs(remaining))
+                    }
+                    val statusText = if (remaining >= 0) {
+                        stringResource(R.string.state_window_ends_in, formattedRemaining)
+                    } else {
+                        stringResource(R.string.state_overdue_by, formattedRemaining)
                     }
                     Text(
                         text = statusText,
@@ -350,10 +363,15 @@ fun Clock24HourChart(
                 )
             } else if (feedingState.minutesUntilNextFeed != null) {
                 val nextIn = feedingState.minutesUntilNextFeed
-                val feedText = if (feedingState.isOptionalNightFeed) {
-                    if (nextIn >= 0) stringResource(R.string.state_next_feed_optional, nextIn) else stringResource(R.string.state_night_feed_optional)
+                val formattedNextIn = if (useHhMmFormat) {
+                    DurationFormatUtils.formatShort(abs(nextIn), true)
                 } else {
-                    if (nextIn >= 0) stringResource(R.string.state_next_feed_in, nextIn) else stringResource(R.string.state_feed_due_now)
+                    stringResource(R.string.duration_minutes_short, abs(nextIn))
+                }
+                val feedText = if (feedingState.isOptionalNightFeed) {
+                    if (nextIn >= 0) stringResource(R.string.state_next_feed_optional, formattedNextIn) else stringResource(R.string.state_night_feed_optional)
+                } else {
+                    if (nextIn >= 0) stringResource(R.string.state_next_feed_in, formattedNextIn) else stringResource(R.string.state_feed_due_now)
                 }
                 Text(
                     text = feedText,

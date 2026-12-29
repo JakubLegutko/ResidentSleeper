@@ -171,26 +171,33 @@ class WakeWindowCalculatorTest {
         assertThat(res4.recommendedWakeWindowMinutes).isEqualTo(165)
     }
 
+    private fun calAt(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long {
+        return Calendar.getInstance().apply {
+            set(year, month, day, hour, minute, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
     @Test
     fun calculateOptimalWakeWindow_withHistoricalData_calculatesRollingMedianAccurately() {
-        val now = 1_000_000_000L
+        val now = calAt(2024, Calendar.OCTOBER, 15, 10, 0)
         val birth = now - TimeUnit.DAYS.toMillis(14 * 7) // 14 weeks old (midday base = 120m, min 75, max 140)
         val profile = BabyProfile(birthTimestamp = birth)
 
-        val t0 = now - TimeUnit.HOURS.toMillis(20)
-        val t0End = t0 + TimeUnit.MINUTES.toMillis(60)
+        val t0 = calAt(2024, Calendar.OCTOBER, 14, 8, 0)
+        val t0End = t0 + TimeUnit.MINUTES.toMillis(30)
 
         // Wake 1: 110 min
         val t1 = t0End + TimeUnit.MINUTES.toMillis(110)
-        val t1End = t1 + TimeUnit.MINUTES.toMillis(60)
+        val t1End = t1 + TimeUnit.MINUTES.toMillis(30)
 
         // Wake 2: 125 min
         val t2 = t1End + TimeUnit.MINUTES.toMillis(125)
-        val t2End = t2 + TimeUnit.MINUTES.toMillis(60)
+        val t2End = t2 + TimeUnit.MINUTES.toMillis(30)
 
         // Wake 3: 120 min
         val t3 = t2End + TimeUnit.MINUTES.toMillis(120)
-        val t3End = t3 + TimeUnit.MINUTES.toMillis(60)
+        val t3End = t3 + TimeUnit.MINUTES.toMillis(30)
 
         val sleeps = listOf(
             BabyEvent(type = EventType.SLEEP, startTime = t0, endTime = t0End),
@@ -210,11 +217,11 @@ class WakeWindowCalculatorTest {
 
     @Test
     fun calculateOptimalWakeWindow_filtersOutMicroBreaksAndLongOvernightGaps() {
-        val now = 1_000_000_000L
+        val now = calAt(2024, Calendar.OCTOBER, 15, 10, 0)
         val birth = now - TimeUnit.DAYS.toMillis(14 * 7)
         val profile = BabyProfile(birthTimestamp = birth)
 
-        val t0 = now - TimeUnit.HOURS.toMillis(30)
+        val t0 = calAt(2024, Calendar.OCTOBER, 13, 8, 0)
         val t0End = t0 + TimeUnit.MINUTES.toMillis(45)
 
         // Filtered out: micro break 15m (< 25m)
@@ -225,8 +232,8 @@ class WakeWindowCalculatorTest {
         val t2 = t1End + TimeUnit.MINUTES.toMillis(100)
         val t2End = t2 + TimeUnit.MINUTES.toMillis(45)
 
-        // Filtered out: long overnight sleep gap 400m (> 360m)
-        val t3 = t2End + TimeUnit.MINUTES.toMillis(400)
+        // Filtered out: long gap to next day (> maxWakeWindowMin + 120)
+        val t3 = calAt(2024, Calendar.OCTOBER, 14, 8, 0)
         val t3End = t3 + TimeUnit.MINUTES.toMillis(45)
 
         // Valid 2: 105m
@@ -257,27 +264,32 @@ class WakeWindowCalculatorTest {
 
     @Test
     fun calculateOptimalWakeWindow_clampsMedianToPediatricAgeBounds() {
-        val now = 1_000_000_000L
+        val now = calAt(2024, Calendar.OCTOBER, 15, 10, 0)
         // 6 weeks old: min 60, max 90
         val birth = now - TimeUnit.DAYS.toMillis(42)
         val profile = BabyProfile(birthTimestamp = birth)
 
-        val t0 = now - TimeUnit.HOURS.toMillis(20)
+        val t0 = calAt(2024, Calendar.OCTOBER, 13, 8, 0)
         val t0End = t0 + TimeUnit.MINUTES.toMillis(45)
-
-        // Very long wake windows for 6 weeks: 140m, 150m, 160m
+        // Wake 1: 140m
         val t1 = t0End + TimeUnit.MINUTES.toMillis(140)
         val t1End = t1 + TimeUnit.MINUTES.toMillis(45)
+        // Wake 2: 150m
         val t2 = t1End + TimeUnit.MINUTES.toMillis(150)
         val t2End = t2 + TimeUnit.MINUTES.toMillis(45)
-        val t3 = t2End + TimeUnit.MINUTES.toMillis(160)
+
+        val t3 = calAt(2024, Calendar.OCTOBER, 14, 8, 0)
         val t3End = t3 + TimeUnit.MINUTES.toMillis(45)
+        // Wake 3: 160m
+        val t4 = t3End + TimeUnit.MINUTES.toMillis(160)
+        val t4End = t4 + TimeUnit.MINUTES.toMillis(45)
 
         val sleeps = listOf(
             BabyEvent(type = EventType.SLEEP, startTime = t0, endTime = t0End),
             BabyEvent(type = EventType.SLEEP, startTime = t1, endTime = t1End),
             BabyEvent(type = EventType.SLEEP, startTime = t2, endTime = t2End),
-            BabyEvent(type = EventType.SLEEP, startTime = t3, endTime = t3End)
+            BabyEvent(type = EventType.SLEEP, startTime = t3, endTime = t3End),
+            BabyEvent(type = EventType.SLEEP, startTime = t4, endTime = t4End)
         )
 
         val result = WakeWindowCalculator.calculateOptimalWakeWindow(profile, sleeps, now)
@@ -290,23 +302,19 @@ class WakeWindowCalculatorTest {
 
     @Test
     fun computeState_whenAutoModeWithHistory_shiftsDiurnalWindows() {
-        val cal = Calendar.getInstance().apply {
-            set(2024, Calendar.OCTOBER, 15, 8, 30, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val now = cal.timeInMillis
+        val now = calAt(2024, Calendar.OCTOBER, 15, 8, 30)
         // 14 weeks old: morningWakeWindow = 105, midday = 120, min = 75, max = 140
         val birth = now - TimeUnit.DAYS.toMillis(14 * 7)
         val profile = BabyProfile(birthTimestamp = birth, customWakeWindowMinutes = null)
 
-        val t0 = now - TimeUnit.HOURS.toMillis(20)
-        val t0End = t0 + TimeUnit.MINUTES.toMillis(60)
+        val t0 = calAt(2024, Calendar.OCTOBER, 14, 7, 30)
+        val t0End = t0 + TimeUnit.MINUTES.toMillis(30)
         val t1 = t0End + TimeUnit.MINUTES.toMillis(130)
-        val t1End = t1 + TimeUnit.MINUTES.toMillis(60)
+        val t1End = t1 + TimeUnit.MINUTES.toMillis(30)
         val t2 = t1End + TimeUnit.MINUTES.toMillis(130)
-        val t2End = t2 + TimeUnit.MINUTES.toMillis(60)
+        val t2End = t2 + TimeUnit.MINUTES.toMillis(30)
         val t3 = t2End + TimeUnit.MINUTES.toMillis(130)
-        val t3End = t3 + TimeUnit.MINUTES.toMillis(60)
+        val t3End = t3 + TimeUnit.MINUTES.toMillis(30)
 
         val weekEvents = listOf(
             BabyEvent(type = EventType.SLEEP, startTime = t0, endTime = t0End),
@@ -371,5 +379,324 @@ class WakeWindowCalculatorTest {
         // Pre-bedtime window 195 min reduced by 25 min for early bedtime compensation = 170 min
         assertThat(state.recommendedWakeWindowMinutes).isEqualTo(170)
         assertThat(state.recommendationReason).contains("deficit")
+    }
+
+    @Test
+    fun computeState_overnightSleepExcludedFromDayNaps() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 8, 30)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7), dayStartHour = 7)
+        val nightSleep = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 14, 19, 0),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 7, 20)
+        )
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = nightSleep,
+            ongoingSleep = null,
+            currentTime = now,
+            dayEvents = listOf(nightSleep)
+        )
+
+        assertThat(state.napsCompletedToday).isEqualTo(0)
+        assertThat(state.nextSleepCategory).isEqualTo(SleepCategory.MORNING_NAP)
+        assertThat(state.daySleepAccumulatedMinutes).isEqualTo(0L)
+    }
+
+    @Test
+    fun computeState_at2amAfterNightWake_suppressesWakeAlertAndCountdown() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 2, 0)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7))
+
+        val yesterdayNaps = listOf(
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 9, 0), endTime = calAt(2024, Calendar.OCTOBER, 14, 9, 45)),
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 12, 0), endTime = calAt(2024, Calendar.OCTOBER, 14, 14, 0)),
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 16, 0), endTime = calAt(2024, Calendar.OCTOBER, 14, 16, 30))
+        )
+        val nightStretch = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 14, 19, 0),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 1, 30)
+        )
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = nightStretch,
+            ongoingSleep = null,
+            currentTime = now,
+            recentWeekEvents = yesterdayNaps + nightStretch
+        )
+
+        assertThat(state.isNightWake).isTrue()
+        assertThat(state.alert10MinTimestamp).isNull()
+        assertThat(state.expectedWakeEndTime).isNull()
+        assertThat(state.minutesUntilWakeEnd).isNull()
+    }
+
+    @Test
+    fun computeState_wakeAt0630BeforeDayStartHour_anchorsDayToMorningWake() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 6, 30)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7), dayStartHour = 7)
+        val nightSleep = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 14, 19, 0),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 6, 30)
+        )
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = nightSleep,
+            ongoingSleep = null,
+            currentTime = now,
+            dayEvents = listOf(nightSleep)
+        )
+
+        assertThat(state.isNightWake).isFalse()
+        assertThat(state.napsCompletedToday).isEqualTo(0)
+        assertThat(state.nextSleepCategory).isEqualTo(SleepCategory.MORNING_NAP)
+    }
+
+    @Test
+    fun computeState_morningAfterNightSleep_doesNotSayRestorativeNap() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 8, 0)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7))
+        val nightSleep = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 14, 19, 0),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 7, 0)
+        )
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = nightSleep,
+            ongoingSleep = null,
+            currentTime = now,
+            dayEvents = listOf(nightSleep)
+        )
+
+        assertThat(state.recommendationReason.lowercase()).doesNotContain("restorative")
+    }
+
+    @Test
+    fun computeState_bootReceiverWithoutDayEvents_usesRecentWeekEventsForNaps() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 13, 0)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7))
+        val nightSleep = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 14, 19, 0),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 7, 0)
+        )
+        val nap1 = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 15, 8, 45),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 9, 30)
+        )
+        val nap2 = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 15, 11, 30),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 12, 45)
+        )
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = nap2,
+            ongoingSleep = null,
+            currentTime = now,
+            dayEvents = emptyList(),
+            recentWeekEvents = listOf(nightSleep, nap1, nap2)
+        )
+
+        assertThat(state.napsCompletedToday).isEqualTo(2)
+        assertThat(state.nextSleepCategory).isEqualTo(SleepCategory.BRIDGE_CATNAP)
+    }
+
+    @Test
+    fun calculateOptimalWakeWindow_ignoresNightWakesInRollingMedian() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 16, 0)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7))
+
+        val events = listOf(
+            // Night with three 30-min night wakes
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 13, 19, 0), endTime = calAt(2024, Calendar.OCTOBER, 13, 22, 0)),
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 13, 22, 30), endTime = calAt(2024, Calendar.OCTOBER, 14, 1, 0)),
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 1, 30), endTime = calAt(2024, Calendar.OCTOBER, 14, 4, 0)),
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 4, 30), endTime = calAt(2024, Calendar.OCTOBER, 14, 7, 0)),
+            // Daytime naps with ~120m midday windows (after 105m morning window = +15, or let's use exact 120m daytime)
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 8, 45), endTime = calAt(2024, Calendar.OCTOBER, 14, 9, 30)),
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 11, 30), endTime = calAt(2024, Calendar.OCTOBER, 14, 13, 30)),
+            BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 15, 30), endTime = calAt(2024, Calendar.OCTOBER, 14, 16, 0))
+        )
+
+        val result = WakeWindowCalculator.calculateOptimalWakeWindow(profile, events, now)
+
+        assertThat(result.usedHistoricalData).isTrue()
+        assertThat(result.sampleCount).isEqualTo(3)
+        assertThat(result.recommendedWakeWindowMinutes).isEqualTo(120)
+    }
+
+    @Test
+    fun scheduleBrackets_52WeeksUses2NapsAnd70WeeksUsesSingleMiddayNap() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 10, 0)
+
+        val profile52w = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(52 * 7))
+        val nightSleep = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 14, 19, 0),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 7, 0)
+        )
+        val state52w = WakeWindowCalculator.computeState(profile52w, nightSleep, null, now)
+        assertThat(state52w.targetNapsToday).isEqualTo(2)
+
+        val profile70w = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(70 * 7))
+        val state70w = WakeWindowCalculator.computeState(profile70w, nightSleep, null, now)
+        assertThat(state70w.targetNapsToday).isEqualTo(1)
+        assertThat(state70w.nextSleepCategory).isEqualTo(SleepCategory.MIDDAY_NAP)
+        assertThat(state70w.recommendedSleepDurationMinutes).isEqualTo(120)
+    }
+
+    @Test
+    fun computeState_26WeekOldSecondNapEndedAt1300_predictsBridgeCatnapInsteadOfEarlyBedtime() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 13, 15)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(26 * 7))
+        val nap1 = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 15, 9, 0),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 9, 35)
+        )
+        val nap2 = BabyEvent(
+            type = EventType.SLEEP,
+            startTime = calAt(2024, Calendar.OCTOBER, 15, 11, 30),
+            endTime = calAt(2024, Calendar.OCTOBER, 15, 13, 0)
+        )
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = nap2,
+            ongoingSleep = null,
+            currentTime = now,
+            dayEvents = listOf(nap1, nap2)
+        )
+
+        assertThat(state.napsCompletedToday).isEqualTo(2)
+        assertThat(state.nextSleepCategory).isEqualTo(SleepCategory.BRIDGE_CATNAP)
+    }
+
+    @Test
+    fun computeState_withNoSleepHistoryAndAwake_returnsNullExpectedWakeEnd() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 10, 0)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7))
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = null,
+            ongoingSleep = null,
+            currentTime = now
+        )
+
+        assertThat(state.isSleeping).isFalse()
+        assertThat(state.wakeStartTime).isNull()
+        assertThat(state.expectedWakeEndTime).isNull()
+        assertThat(state.minutesUntilWakeEnd).isNull()
+        assertThat(state.alert10MinTimestamp).isNull()
+    }
+
+    @Test
+    fun mergeSplitSleeps_mergesGapsUnder10MinAndKeeps10MinOrLongerSeparate() {
+        val s1 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 9, 0), endTime = calAt(2024, Calendar.OCTOBER, 15, 9, 25))
+        val s2 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 9, 30), endTime = calAt(2024, Calendar.OCTOBER, 15, 10, 0)) // 5m gap -> merge
+        val s3 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 10, 10), endTime = calAt(2024, Calendar.OCTOBER, 15, 10, 40)) // 10m gap -> separate
+
+        val merged = WakeWindowCalculator.mergeSplitSleeps(listOf(s1, s2, s3))
+
+        assertThat(merged).hasSize(2)
+        assertThat(merged[0].startTime).isEqualTo(s1.startTime)
+        assertThat(merged[0].endTime).isEqualTo(s2.endTime)
+        assertThat(merged[1].startTime).isEqualTo(s3.startTime)
+        assertThat(merged[1].endTime).isEqualTo(s3.endTime)
+    }
+
+    @Test
+    fun computeState_splitNapUnder10Min_countsAsSingleNapAndAvoidsShortNapPenalty() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 10, 30)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7))
+
+        val nightSleep = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 14, 19, 0), endTime = calAt(2024, Calendar.OCTOBER, 15, 7, 0))
+        val part1 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 9, 0), endTime = calAt(2024, Calendar.OCTOBER, 15, 9, 20))
+        val part2 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 9, 25), endTime = calAt(2024, Calendar.OCTOBER, 15, 9, 55))
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = part2,
+            ongoingSleep = null,
+            currentTime = now,
+            dayEvents = listOf(nightSleep, part1, part2)
+        )
+
+        assertThat(state.napsCompletedToday).isEqualTo(1)
+        assertThat(state.daySleepAccumulatedMinutes).isEqualTo(50L) // actual asleep time: 20 + 30
+        assertThat(state.recommendedWakeWindowMinutes).isEqualTo(state.baseWakeWindowMinutes) // no short-nap penalty
+    }
+
+    @Test
+    fun computeState_ongoingMiddayNap_setsDurationNapCapAlert() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 12, 15)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7)) // midday nap = 120m
+        val nap1 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 8, 45), endTime = calAt(2024, Calendar.OCTOBER, 15, 9, 30))
+        val ongoingMidday = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 12, 0), endTime = null)
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = ongoingMidday,
+            ongoingSleep = ongoingMidday,
+            currentTime = now,
+            dayEvents = listOf(nap1, ongoingMidday)
+        )
+
+        assertThat(state.isSleeping).isTrue()
+        assertThat(state.nextSleepCategory).isEqualTo(SleepCategory.MIDDAY_NAP)
+        assertThat(state.napCapAlertTimestamp).isEqualTo(calAt(2024, Calendar.OCTOBER, 15, 14, 0))
+    }
+
+    @Test
+    fun computeState_ongoingLateBridgeCatnap_capsAt1700() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 16, 45)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7)) // 3 naps, catnap = 30m
+        val nap1 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 8, 45), endTime = calAt(2024, Calendar.OCTOBER, 15, 9, 30))
+        val nap2 = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 11, 30), endTime = calAt(2024, Calendar.OCTOBER, 15, 13, 30))
+        // Started at 16:40 -> 30m duration would end at 17:10, so must cap at 17:00
+        val ongoingCatnap = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 16, 40), endTime = null)
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = ongoingCatnap,
+            ongoingSleep = ongoingCatnap,
+            currentTime = now,
+            dayEvents = listOf(nap1, nap2, ongoingCatnap)
+        )
+
+        assertThat(state.isSleeping).isTrue()
+        assertThat(state.nextSleepCategory).isEqualTo(SleepCategory.BRIDGE_CATNAP)
+        assertThat(state.napCapAlertTimestamp).isEqualTo(calAt(2024, Calendar.OCTOBER, 15, 17, 0))
+        assertThat(state.napCapReason).contains("5:00 PM")
+    }
+
+    @Test
+    fun computeState_ongoingNightSleep_doesNotSetNapCapAlert() {
+        val now = calAt(2024, Calendar.OCTOBER, 15, 19, 30)
+        val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(14 * 7))
+        val ongoingNight = BabyEvent(type = EventType.SLEEP, startTime = calAt(2024, Calendar.OCTOBER, 15, 19, 0), endTime = null)
+
+        val state = WakeWindowCalculator.computeState(
+            profile = profile,
+            latestSleep = ongoingNight,
+            ongoingSleep = ongoingNight,
+            currentTime = now,
+            dayEvents = listOf(ongoingNight)
+        )
+
+        assertThat(state.isSleeping).isTrue()
+        assertThat(state.napCapAlertTimestamp).isNull()
+        assertThat(state.napCapTimeMillis).isNull()
     }
 }

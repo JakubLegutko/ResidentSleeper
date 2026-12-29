@@ -16,7 +16,7 @@ class BootReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    AlarmRefreshHelper.refreshAlarmsForActiveProfile(context)
+                    AlarmRefresher.refreshAll(context)
                 } finally {
                     pendingResult.finish()
                 }

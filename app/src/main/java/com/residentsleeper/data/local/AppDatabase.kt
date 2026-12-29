@@ -76,53 +76,20 @@ abstract class AppDatabase : RoomDatabase() {
 
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                ensureSyncSchema(db)
+                ensureUseHhMmFormatColumn(db)
             }
         }
 
-        /**
-         * Idempotent repair migration for devices whose DB reached version 8 with a stale
-         * room_master_table hash (e.g. from partial Android Auto Backup WAL restore).
-         */
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                ensureSyncSchema(db)
+                ensureUseHhMmFormatColumn(db)
+                val now = System.currentTimeMillis()
+                migrateTableForSync(db, "baby_profile", "index_baby_profile_syncId", now)
+                migrateTableForSync(db, "baby_events", "index_baby_events_syncId", now)
             }
         }
 
-        private fun ensureSyncSchema(db: SupportSQLiteDatabase) {
-            val now = System.currentTimeMillis()
-            migrateTableForSync(db, "baby_profile", "index_baby_profile_syncId", now)
-            dropExtraProfileColumnsIfPresent(db)
-            migrateTableForSync(db, "baby_events", "index_baby_events_syncId", now)
-        }
-
-        /**
-         * Drops any unexpected legacy/experimental columns (e.g. `useHhMmFormat` from another branch)
-         * from `baby_profile` using a lossless table rebuild so Room's strict schema check passes.
-         */
-        private fun dropExtraProfileColumnsIfPresent(db: SupportSQLiteDatabase) {
-            val expectedCols = setOf(
-                "id",
-                "name",
-                "birthTimestamp",
-                "isActive",
-                "customWakeWindowMinutes",
-                "feedingIntervalMinutes",
-                "customFeedingIntervalMinutes",
-                "selectedCalendarId",
-                "notifyBeforeMinutes",
-                "enableCalendarSync",
-                "enablePushNotifications",
-                "dayStartHour",
-                "maxRecommendedNightFeeds",
-                "notifyForOptionalNightFeeds",
-                "gender",
-                "use12HourFormat",
-                "syncId",
-                "updatedAt",
-                "isDeleted"
-            )
+        private fun ensureUseHhMmFormatColumn(db: SupportSQLiteDatabase) {
             val existingCols = mutableSetOf<String>()
             db.query("PRAGMA table_info(`baby_profile`)").use { cursor ->
                 val nameIdx = cursor.getColumnIndex("name")
@@ -130,54 +97,9 @@ abstract class AppDatabase : RoomDatabase() {
                     if (nameIdx >= 0) existingCols.add(cursor.getString(nameIdx))
                 }
             }
-            if (existingCols == expectedCols) return
-
-            db.execSQL(
-                """
-                CREATE TABLE `baby_profile_rebuild` (
-                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                    `name` TEXT NOT NULL,
-                    `birthTimestamp` INTEGER NOT NULL,
-                    `isActive` INTEGER NOT NULL,
-                    `customWakeWindowMinutes` INTEGER,
-                    `feedingIntervalMinutes` INTEGER NOT NULL,
-                    `customFeedingIntervalMinutes` INTEGER,
-                    `selectedCalendarId` INTEGER,
-                    `notifyBeforeMinutes` INTEGER NOT NULL,
-                    `enableCalendarSync` INTEGER NOT NULL,
-                    `enablePushNotifications` INTEGER NOT NULL,
-                    `dayStartHour` INTEGER NOT NULL,
-                    `maxRecommendedNightFeeds` INTEGER NOT NULL,
-                    `notifyForOptionalNightFeeds` INTEGER NOT NULL,
-                    `gender` TEXT NOT NULL,
-                    `use12HourFormat` INTEGER NOT NULL,
-                    `syncId` TEXT NOT NULL,
-                    `updatedAt` INTEGER NOT NULL,
-                    `isDeleted` INTEGER NOT NULL
-                )
-                """.trimIndent()
-            )
-            db.execSQL(
-                """
-                INSERT INTO `baby_profile_rebuild` (
-                    `id`, `name`, `birthTimestamp`, `isActive`, `customWakeWindowMinutes`,
-                    `feedingIntervalMinutes`, `customFeedingIntervalMinutes`, `selectedCalendarId`,
-                    `notifyBeforeMinutes`, `enableCalendarSync`, `enablePushNotifications`,
-                    `dayStartHour`, `maxRecommendedNightFeeds`, `notifyForOptionalNightFeeds`,
-                    `gender`, `use12HourFormat`, `syncId`, `updatedAt`, `isDeleted`
-                )
-                SELECT
-                    `id`, `name`, `birthTimestamp`, `isActive`, `customWakeWindowMinutes`,
-                    `feedingIntervalMinutes`, `customFeedingIntervalMinutes`, `selectedCalendarId`,
-                    `notifyBeforeMinutes`, `enableCalendarSync`, `enablePushNotifications`,
-                    `dayStartHour`, `maxRecommendedNightFeeds`, `notifyForOptionalNightFeeds`,
-                    `gender`, `use12HourFormat`, `syncId`, `updatedAt`, `isDeleted`
-                FROM `baby_profile`
-                """.trimIndent()
-            )
-            db.execSQL("DROP TABLE `baby_profile`")
-            db.execSQL("ALTER TABLE `baby_profile_rebuild` RENAME TO `baby_profile`")
-            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_baby_profile_syncId` ON `baby_profile` (`syncId`)")
+            if ("useHhMmFormat" !in existingCols) {
+                db.execSQL("ALTER TABLE `baby_profile` ADD COLUMN `useHhMmFormat` INTEGER NOT NULL DEFAULT 0")
+            }
         }
 
         private fun migrateTableForSync(

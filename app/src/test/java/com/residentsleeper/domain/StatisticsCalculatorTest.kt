@@ -2,6 +2,7 @@ package com.residentsleeper.domain
 
 import com.google.common.truth.Truth.assertThat
 import com.residentsleeper.data.model.BabyEvent
+import com.residentsleeper.data.model.BabyProfile
 import com.residentsleeper.data.model.DiaperType
 import com.residentsleeper.data.model.EventType
 import com.residentsleeper.data.model.NursingType
@@ -108,5 +109,63 @@ class StatisticsCalculatorTest {
         assertThat(agg.avgDiaperPeePerDay).isEqualTo(6.0f) // (5+7)/2
         assertThat(agg.avgDiaperPooPerDay).isEqualTo(3.0f)
         assertThat(agg.avgWakeWindowMinutes).isEqualTo(65L) // (60+70)/2
+    }
+
+    @Test
+    fun calculateDailySummary_withProfile_usesAgeScheduleBedtimeAndDayStartHour() {
+        val cal = Calendar.getInstance().apply {
+            set(2024, Calendar.OCTOBER, 15, 6, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+        // 14-week-old (bedtimeStart = 18:30), dayStartHour = 6
+        val profile = BabyProfile(
+            birthTimestamp = dayStart - TimeUnit.DAYS.toMillis(14 * 7),
+            dayStartHour = 6
+        )
+
+        fun at(h: Int, m: Int): Long = Calendar.getInstance().apply {
+            set(2024, Calendar.OCTOBER, 15, h, m, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        // Sleep at 18:35–20:35 (120m): after 18:30 bedtime -> should be night sleep, NOT a nap
+        val bedtimeSleep = BabyEvent(type = EventType.SLEEP, startTime = at(18, 35), endTime = at(20, 35))
+        // Early morning nap at 06:30–07:00 (30m): after dayStartHour 6 -> should be day sleep
+        val earlyNap = BabyEvent(type = EventType.SLEEP, startTime = at(6, 30), endTime = at(7, 0))
+        // Night feed at 18:40 -> counted in nightFeedingCount
+        val nightFeed = BabyEvent(type = EventType.NURSING, startTime = at(18, 40), endTime = at(18, 55))
+
+        val summary = StatisticsCalculator.calculateDailySummary(dayStart, listOf(earlyNap, bedtimeSleep, nightFeed), profile)
+
+        assertThat(summary.daySleepMinutes).isEqualTo(30L)
+        assertThat(summary.nightSleepMinutes).isEqualTo(120L)
+        assertThat(summary.napCount).isEqualTo(1)
+        assertThat(summary.nightFeedingCount).isEqualTo(1)
+    }
+
+    @Test
+    fun calculateDailySummary_mergesSplitNapsUnder10Minutes() {
+        val dayStart = Calendar.getInstance().apply {
+            set(2024, Calendar.OCTOBER, 15, 7, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        fun at(h: Int, m: Int): Long = Calendar.getInstance().apply {
+            set(2024, Calendar.OCTOBER, 15, h, m, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        // Nap 1 split by 5-minute wake gap: 09:00-09:20 and 09:25-09:55 (50m actual sleep)
+        val nap1a = BabyEvent(type = EventType.SLEEP, startTime = at(9, 0), endTime = at(9, 20))
+        val nap1b = BabyEvent(type = EventType.SLEEP, startTime = at(9, 25), endTime = at(9, 55))
+        // Nap 2: 11:55-13:00 (65m), wake window from merged nap1 end (09:55) to nap2 start (11:55) = 120m
+        val nap2 = BabyEvent(type = EventType.SLEEP, startTime = at(11, 55), endTime = at(13, 0))
+
+        val summary = StatisticsCalculator.calculateDailySummary(dayStart, listOf(nap1a, nap1b, nap2))
+
+        assertThat(summary.napCount).isEqualTo(2)
+        assertThat(summary.daySleepMinutes).isEqualTo(115L) // 20 + 30 + 65
+        assertThat(summary.averageWakeWindowMinutes).isEqualTo(120L) // ignores 5m split
     }
 }

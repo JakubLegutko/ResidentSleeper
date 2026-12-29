@@ -29,6 +29,7 @@ data class BabyProfile(
     val notifyForOptionalNightFeeds: Boolean = false, // Whether to alert for optional night feeds
     val gender: Gender = Gender.UNSPECIFIED,
     val use12HourFormat: Boolean = false,
+    val useHhMmFormat: Boolean = false,
     val syncId: String = UUID.randomUUID().toString(),
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false

@@ -6,6 +6,7 @@ import com.residentsleeper.data.model.BabyProfile
 import com.residentsleeper.data.model.EventType
 import com.residentsleeper.data.model.NursingType
 import org.junit.Test
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 class FeedingPredictorTest {
@@ -70,7 +71,7 @@ class FeedingPredictorTest {
     @Test
     fun computeState_whenAutoModeWithoutHistory_fallsBackToWHOAgeInterval() {
         val now = 10_000_000_000L
-        // 4 weeks old (2.–8. tydzień) -> normative WHO interval is 180 min
+        // 4 weeks old (2.–8. tydzień) -> normative interval is 165 min
         val profile = BabyProfile(
             birthTimestamp = now - TimeUnit.DAYS.toMillis(28),
             customFeedingIntervalMinutes = null
@@ -85,16 +86,16 @@ class FeedingPredictorTest {
         val state = FeedingPredictor.computeState(profile, completedNursing, null, now, emptyList())
 
         assertThat(state.isAutoInterval).isTrue()
-        assertThat(state.effectiveIntervalMinutes).isEqualTo(180)
+        assertThat(state.effectiveIntervalMinutes).isEqualTo(165)
         assertThat(state.calculationResult?.usedHistoricalData).isFalse()
-        assertThat(state.nextFeedEstimateTime).isEqualTo(feedStart + TimeUnit.MINUTES.toMillis(180))
-        assertThat(state.minutesUntilNextFeed).isEqualTo(120L)
+        assertThat(state.nextFeedEstimateTime).isEqualTo(feedStart + TimeUnit.MINUTES.toMillis(165))
+        assertThat(state.minutesUntilNextFeed).isEqualTo(105L)
     }
 
     @Test
     fun computeState_whenAutoModeWithHistory_dynamicallyCalculatesRollingMedian() {
         val now = 10_000_000_000L
-        // 5 weeks old (bracket 150..210 min)
+        // 5 weeks old (bracket 120..210 min)
         val profile = BabyProfile(
             birthTimestamp = now - TimeUnit.DAYS.toMillis(35),
             customFeedingIntervalMinutes = null
@@ -147,10 +148,10 @@ class FeedingPredictorTest {
         assertThat(res2.recommendedIntervalMinutes).isEqualTo(150)
         assertThat(res2.ageBracket.ageBracketLabel).isEqualTo("4.–14. doba")
 
-        // 4 weeks old (2.–8. tydzień) -> 180 min
+        // 4 weeks old (2.–8. tydzień) -> 165 min
         val p3 = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(28))
         val res3 = FeedingPredictor.calculateOptimalInterval(p3, emptyList(), now)
-        assertThat(res3.recommendedIntervalMinutes).isEqualTo(180)
+        assertThat(res3.recommendedIntervalMinutes).isEqualTo(165)
         assertThat(res3.ageBracket.ageBracketLabel).isEqualTo("2.–8. tydzień")
 
         // 3 months old (2.–4. miesiąc) -> 195 min
@@ -181,7 +182,7 @@ class FeedingPredictorTest {
     @Test
     fun calculateOptimalInterval_withHistoricalData_calculatesRollingMedianAccurately() {
         val now = 10_000_000_000L
-        // 5 weeks old: bracket is 150..210 min, default 180 min
+        // 5 weeks old: bracket is 120..210 min, default 165 min
         val profile = BabyProfile(birthTimestamp = now - TimeUnit.DAYS.toMillis(35))
 
         // Create 4 feedings with intervals: 160m, 170m, 165m
@@ -259,5 +260,36 @@ class FeedingPredictorTest {
         // Observed median is 250 min, but for a 2-day-old newborn it MUST clamp to max 180 min
         assertThat(result.observedMedianMinutes).isEqualTo(250)
         assertThat(result.recommendedIntervalMinutes).isEqualTo(180)
+    }
+
+    @Test
+    fun computeState_optionalNightFeed_requiresAgeAtLeast120Days() {
+        val cal = Calendar.getInstance().apply {
+            set(2024, Calendar.OCTOBER, 15, 2, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val now = cal.timeInMillis
+        val feed1 = BabyEvent(type = EventType.NURSING, startTime = now - TimeUnit.HOURS.toMillis(4))
+        val feed2 = BabyEvent(type = EventType.NURSING, startTime = now - TimeUnit.HOURS.toMillis(1))
+
+        // 6-week-old (42 days): night feeds are never optional
+        val youngProfile = BabyProfile(
+            birthTimestamp = now - TimeUnit.DAYS.toMillis(42),
+            maxRecommendedNightFeeds = 1
+        )
+        val youngState = FeedingPredictor.computeState(youngProfile, feed2, null, now, listOf(feed1, feed2))
+        assertThat(youngState.isNightTime).isTrue()
+        assertThat(youngState.nightFeedsCountTonight).isEqualTo(2)
+        assertThat(youngState.isOptionalNightFeed).isFalse()
+
+        // 20-week-old (140 days): 2nd night feed is optional when maxRecommendedNightFeeds = 1
+        val olderProfile = BabyProfile(
+            birthTimestamp = now - TimeUnit.DAYS.toMillis(140),
+            maxRecommendedNightFeeds = 1
+        )
+        val olderState = FeedingPredictor.computeState(olderProfile, feed2, null, now, listOf(feed1, feed2))
+        assertThat(olderState.isNightTime).isTrue()
+        assertThat(olderState.nightFeedsCountTonight).isEqualTo(2)
+        assertThat(olderState.isOptionalNightFeed).isTrue()
     }
 }

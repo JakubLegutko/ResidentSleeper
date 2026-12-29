@@ -11,7 +11,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.SetOptions
 import com.residentsleeper.data.local.AppDatabase
-import com.residentsleeper.notifications.AlarmRefreshHelper
+import com.residentsleeper.notifications.AlarmRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -678,7 +678,7 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
                     }
                     scope.launch {
                         applyRemoteEvents(householdId, remoteEvents)
-                        AlarmRefreshHelper.refreshAlarmsForActiveProfile(appContext)
+                        AlarmRefresher.refreshAll(appContext)
                         markSyncedNow()
                     }
                 }
@@ -741,7 +741,7 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
                 }
             }
 
-            AlarmRefreshHelper.refreshAlarmsForActiveProfile(appContext)
+            AlarmRefresher.refreshAll(appContext)
             markSyncedNow()
             true
         } catch (e: Exception) {

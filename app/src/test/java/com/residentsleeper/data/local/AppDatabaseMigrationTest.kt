@@ -207,7 +207,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun `migrates cleanly from v8 with legacy extra useHhMmFormat column to v9`() = runBlocking {
+    fun `migrates cleanly from v8 with useHhMmFormat to v9 preserving value`() = runBlocking {
         val dbName = "test_migrate_v8_extra_col_v9.db"
         prepareLegacyDb(
             dbName = dbName,
@@ -272,6 +272,7 @@ class AppDatabaseMigrationTest {
             val events = roomDb.babyEventDao().getAllEvents()
             assertThat(profiles).hasSize(1)
             assertThat(profiles[0].name).isEqualTo("Leo")
+            assertThat(profiles[0].useHhMmFormat).isTrue()
             assertThat(profiles[0].syncId).isNotEmpty()
             assertThat(events).hasSize(1)
             assertThat(events[0].syncId).isNotEmpty()
