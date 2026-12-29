@@ -412,6 +412,12 @@
     <string name="sync_share_invite_message">Dołącz do mojej rodziny w ResidentSleeper używając kodu: %1$s</string>
     <string name="sync_members_label">Członkowie rodziny (%1$d)</string>
     <string name="sync_member_you">Ty</string>
+    <string name="sync_allowlist_title">Dozwolone adresy e-mail (tylko właściciel)</string>
+    <string name="sync_allowlist_desc">Opcjonalnie: ogranicz dołączanie kodem zaproszenia wyłącznie do wybranych kont Google.</string>
+    <string name="sync_allowlist_hint">partner@gmail.com</string>
+    <string name="sync_allowlist_btn_add">Dodaj</string>
+    <string name="sync_allowlist_empty">Brak ograniczeń (każdy z aktywnym kodem może dołączyć).</string>
+    <string name="sync_allowlist_remove">Usuń dozwolony e-mail</string>
     <string name="sync_btn_leave_household">Opuść rodzinę</string>
     <string name="sync_join_conflict_title">Znaleziono lokalne dane</string>
     <string name="sync_join_conflict_message">Na tym urządzeniu są już zapisane wpisy. Jak chcesz dołączyć do rodziny?</string>

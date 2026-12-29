@@ -338,6 +338,18 @@ class SettingsViewModel(
         }
     }
 
+    fun addAllowedEmail(email: String) {
+        viewModelScope.launch {
+            syncManager?.addAllowedEmail(email)
+        }
+    }
+
+    fun removeAllowedEmail(email: String) {
+        viewModelScope.launch {
+            syncManager?.removeAllowedEmail(email)
+        }
+    }
+
     fun leaveHousehold() {
         viewModelScope.launch {
             syncManager?.leaveHousehold()

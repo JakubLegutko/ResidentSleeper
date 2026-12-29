@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
@@ -54,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.residentsleeper.R
+import com.residentsleeper.data.sync.EmailAllowlistHelper
 import com.residentsleeper.data.sync.InviteCodeGenerator
 import com.residentsleeper.data.sync.SyncStatus
 import com.residentsleeper.data.sync.SyncUiState
@@ -71,12 +73,15 @@ fun FamilySyncSection(
     onDismissPendingJoin: () -> Unit,
     onSyncNowClick: () -> Unit,
     onRegenerateInviteCodeClick: () -> Unit,
+    onAddAllowedEmail: (String) -> Unit,
+    onRemoveAllowedEmail: (String) -> Unit,
     onLeaveHouseholdClick: () -> Unit,
     onSignOutClick: () -> Unit,
     onClearError: () -> Unit
 ) {
     val context = LocalContext.current
     var inviteCodeInput by remember { mutableStateOf("") }
+    var allowedEmailInput by remember { mutableStateOf("") }
     var showLeaveDialog by remember { mutableStateOf(false) }
     var replaceLocalOnJoin by remember { mutableStateOf(true) }
     val timeFormatter = remember { SimpleDateFormat("HH:mm, d MMM", Locale.getDefault()) }
@@ -381,6 +386,79 @@ fun FamilySyncSection(
                                     },
                                     style = MaterialTheme.typography.bodyMedium
                                 )
+                            }
+                        }
+                    }
+
+                    // Owner-only Allowed Emails (Allowlist) management
+                    if (household.isOwner(syncState.userUid)) {
+                        HorizontalDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.sync_allowlist_title),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.sync_allowlist_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = allowedEmailInput,
+                                    onValueChange = { allowedEmailInput = it },
+                                    label = { Text(stringResource(R.string.sync_allowlist_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        onAddAllowedEmail(allowedEmailInput)
+                                        allowedEmailInput = ""
+                                    },
+                                    enabled = !syncState.isBusy && EmailAllowlistHelper.isValid(allowedEmailInput)
+                                ) {
+                                    Text(stringResource(R.string.sync_allowlist_btn_add))
+                                }
+                            }
+                            if (household.allowedEmails.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.sync_allowlist_empty),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                household.allowedEmails.forEach { email ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "• $email",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        IconButton(
+                                            onClick = { onRemoveAllowedEmail(email) },
+                                            enabled = !syncState.isBusy,
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = stringResource(R.string.sync_allowlist_remove),
+                                                modifier = Modifier.size(18.dp),
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

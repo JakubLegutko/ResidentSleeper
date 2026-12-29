@@ -212,7 +212,8 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
                 "createdByUid" to user.uid,
                 "createdAt" to now,
                 "memberUids" to listOf(user.uid),
-                "members" to mapOf(user.uid to memberMap)
+                "members" to mapOf(user.uid to memberMap),
+                "allowedEmails" to emptyList<String>()
             )
 
             firestore.collection(COL_HOUSEHOLDS).document(householdId).set(householdData).await()
@@ -330,6 +331,80 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
                     isBusy = false,
                     errorMessage = e.localizedMessage ?: "Failed to generate new invite code"
                 )
+            }
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addAllowedEmail(rawEmail: String): Result<Unit> {
+        val user = runCatching { auth.currentUser }.getOrNull()
+            ?: return Result.failure(IllegalStateException("Please sign in with Google first."))
+        val household = _syncState.value.household
+            ?: return Result.failure(IllegalStateException("Not connected to a household."))
+        if (!household.isOwner(user.uid)) {
+            return Result.failure(IllegalStateException("Only the household owner can manage allowed emails."))
+        }
+        val normalized = EmailAllowlistHelper.normalize(rawEmail)
+        if (!EmailAllowlistHelper.isValid(normalized)) {
+            _syncState.update { it.copy(errorMessage = "Please enter a valid email address.") }
+            return Result.failure(IllegalArgumentException("Invalid email address."))
+        }
+
+        _syncState.update { it.copy(isBusy = true, errorMessage = null) }
+        return try {
+            firestore.collection(COL_HOUSEHOLDS).document(household.householdId)
+                .update("allowedEmails", FieldValue.arrayUnion(normalized))
+                .await()
+
+            _syncState.update { state ->
+                val current = state.household
+                val updatedList = ((current?.allowedEmails ?: emptyList()) + normalized).distinct().sorted()
+                state.copy(
+                    isBusy = false,
+                    household = current?.copy(allowedEmails = updatedList),
+                    errorMessage = null
+                )
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to add allowed email", e)
+            _syncState.update {
+                it.copy(isBusy = false, errorMessage = e.localizedMessage ?: "Failed to add email")
+            }
+            Result.failure(e)
+        }
+    }
+
+    suspend fun removeAllowedEmail(email: String): Result<Unit> {
+        val user = runCatching { auth.currentUser }.getOrNull()
+            ?: return Result.failure(IllegalStateException("Please sign in with Google first."))
+        val household = _syncState.value.household
+            ?: return Result.failure(IllegalStateException("Not connected to a household."))
+        if (!household.isOwner(user.uid)) {
+            return Result.failure(IllegalStateException("Only the household owner can manage allowed emails."))
+        }
+        val normalized = EmailAllowlistHelper.normalize(email)
+
+        _syncState.update { it.copy(isBusy = true, errorMessage = null) }
+        return try {
+            firestore.collection(COL_HOUSEHOLDS).document(household.householdId)
+                .update("allowedEmails", FieldValue.arrayRemove(normalized))
+                .await()
+
+            _syncState.update { state ->
+                val current = state.household
+                val updatedList = (current?.allowedEmails ?: emptyList()).filterNot { it == normalized }
+                state.copy(
+                    isBusy = false,
+                    household = current?.copy(allowedEmails = updatedList),
+                    errorMessage = null
+                )
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to remove allowed email", e)
+            _syncState.update {
+                it.copy(isBusy = false, errorMessage = e.localizedMessage ?: "Failed to remove email")
             }
             Result.failure(e)
         }
@@ -475,11 +550,16 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
             Result.success(info)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to join household", e)
+            val friendlyMessage = if (e.message?.contains("PERMISSION_DENIED", ignoreCase = true) == true) {
+                "Unable to join. Make sure the invite code hasn't expired, the household isn't full (max 5), and your email is on the owner's allowlist."
+            } else {
+                e.localizedMessage ?: "Failed to join household"
+            }
             _syncState.update {
                 it.copy(
                     isBusy = false,
                     status = SyncStatus.ERROR,
-                    errorMessage = e.localizedMessage ?: "Failed to join household"
+                    errorMessage = friendlyMessage
                 )
             }
             Result.failure(e)
@@ -851,12 +931,21 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
             )
         }?.sortedBy { it.joinedAt } ?: emptyList()
 
+        val allowedEmails = (data["allowedEmails"] as? List<*>)
+            ?.filterIsInstance<String>()
+            ?.map { EmailAllowlistHelper.normalize(it) }
+            ?.filter { it.isNotBlank() }
+            ?.distinct()
+            ?.sorted()
+            ?: emptyList()
+
         return HouseholdInfo(
             householdId = householdId,
             inviteCode = inviteCode,
             inviteCodeExpiresAt = inviteCodeExpiresAt,
             createdByUid = createdByUid,
-            members = members
+            members = members,
+            allowedEmails = allowedEmails
         )
     }
 

@@ -27,11 +27,16 @@ data class HouseholdInfo(
     val inviteCode: String = "",
     val inviteCodeExpiresAt: Long? = null,
     val createdByUid: String = "",
-    val members: List<HouseholdMember> = emptyList()
+    val members: List<HouseholdMember> = emptyList(),
+    val allowedEmails: List<String> = emptyList()
 ) {
     fun isInviteCodeActive(nowMillis: Long = System.currentTimeMillis()): Boolean {
         val exp = inviteCodeExpiresAt ?: return false
         return inviteCode.isNotBlank() && exp > nowMillis
+    }
+
+    fun isOwner(uid: String?): Boolean {
+        return !uid.isNullOrBlank() && uid == createdByUid
     }
 }
 

@@ -166,3 +166,14 @@ object InviteCodeGenerator {
         return if (clean.length == 6) "${clean.substring(0, 3)}-${clean.substring(3)}" else clean
     }
 }
+
+object EmailAllowlistHelper {
+    private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+
+    fun normalize(raw: String): String = raw.trim().lowercase()
+
+    fun isValid(raw: String): Boolean {
+        val clean = normalize(raw)
+        return clean.length <= 254 && EMAIL_REGEX.matches(clean)
+    }
+}

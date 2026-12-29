@@ -819,6 +819,8 @@ fun SettingsScreen(
                 onDismissPendingJoin = { viewModel.dismissPendingJoin() },
                 onSyncNowClick = { viewModel.syncNow() },
                 onRegenerateInviteCodeClick = { viewModel.regenerateInviteCode() },
+                onAddAllowedEmail = { email -> viewModel.addAllowedEmail(email) },
+                onRemoveAllowedEmail = { email -> viewModel.removeAllowedEmail(email) },
                 onLeaveHouseholdClick = { viewModel.leaveHousehold() },
                 onSignOutClick = { viewModel.signOut(context) },
                 onClearError = { viewModel.clearSyncError() }

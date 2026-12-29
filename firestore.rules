@@ -61,10 +61,16 @@ service cloud.firestore {
       allow read: if isSignedIn()
         && request.auth.uid in resource.data.memberUids;
 
-      // Existing members can update (e.g. regenerate invite code or leave).
-      // New users can join only while invite code is unexpired, adding solely themselves, up to 5 members max.
+      // Owner can update any household field (including allowedEmails, invite code).
+      // Non-owner members can update (e.g. leave or regenerate code) without altering allowedEmails or createdByUid.
+      // New users can join only while invite code is unexpired, within 5-member cap, and on allowedEmails (if non-empty).
       allow update: if isSignedIn() && (
-        request.auth.uid in resource.data.memberUids
+        request.auth.uid == resource.data.createdByUid
+        || (
+          request.auth.uid in resource.data.memberUids
+          && request.resource.data.createdByUid == resource.data.createdByUid
+          && request.resource.data.get('allowedEmails', []) == resource.data.get('allowedEmails', [])
+        )
         || (
           resource.data.inviteCodeExpiresAt is int
           && resource.data.inviteCodeExpiresAt > request.time.toMillis()
@@ -73,7 +79,15 @@ service cloud.firestore {
           && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
           && request.resource.data.inviteCode == resource.data.inviteCode
           && request.resource.data.createdByUid == resource.data.createdByUid
+          && request.resource.data.get('allowedEmails', []) == resource.data.get('allowedEmails', [])
           && request.resource.data.memberUids.hasAll(resource.data.memberUids)
+          && (
+            resource.data.get('allowedEmails', []).size() == 0
+            || (
+              request.auth.token.email_verified == true
+              && request.auth.token.email.lower() in resource.data.get('allowedEmails', [])
+            )
+          )
         )
       );
 

@@ -412,6 +412,12 @@
     <string name="sync_share_invite_message">Join my ResidentSleeper household using invite code: %1$s</string>
     <string name="sync_members_label">Household Members (%1$d)</string>
     <string name="sync_member_you">You</string>
+    <string name="sync_allowlist_title">Allowed Emails (Owner Only)</string>
+    <string name="sync_allowlist_desc">Optional: restrict who can join with your invite code to specific Google accounts.</string>
+    <string name="sync_allowlist_hint">partner@gmail.com</string>
+    <string name="sync_allowlist_btn_add">Add</string>
+    <string name="sync_allowlist_empty">No restrictions set (anyone with an active code can join).</string>
+    <string name="sync_allowlist_remove">Remove allowed email</string>
     <string name="sync_btn_leave_household">Leave Household</string>
     <string name="sync_join_conflict_title">Existing Local Data Found</string>
     <string name="sync_join_conflict_message">This device already has logged events. How should we join the household?</string>

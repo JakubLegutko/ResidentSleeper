@@ -230,4 +230,17 @@ class SyncMergeEngineTest {
         assertThat(expired.isInviteCodeActive(nowMillis = 8_000L)).isFalse()
         assertThat(missingExpiry.isInviteCodeActive(nowMillis = 8_000L)).isFalse()
     }
+
+    @Test
+    fun `emailAllowlistHelper normalizes and validates emails and household owner check works`() {
+        assertThat(EmailAllowlistHelper.normalize("  Parent.One+1@Gmail.COM ")).isEqualTo("parent.one+1@gmail.com")
+        assertThat(EmailAllowlistHelper.isValid("parent@gmail.com")).isTrue()
+        assertThat(EmailAllowlistHelper.isValid("not-an-email")).isFalse()
+        assertThat(EmailAllowlistHelper.isValid("missing@domain")).isFalse()
+
+        val household = HouseholdInfo(householdId = "h1", createdByUid = "owner-uid")
+        assertThat(household.isOwner("owner-uid")).isTrue()
+        assertThat(household.isOwner("other-uid")).isFalse()
+        assertThat(household.isOwner(null)).isFalse()
+    }
 }
