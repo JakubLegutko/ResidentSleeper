@@ -14,7 +14,7 @@ import java.util.UUID
 
 @Database(
     entities = [BabyEvent::class, BabyProfile::class, AppNotification::class],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -81,6 +81,19 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                ensureUseHhMmFormatColumn(db)
+                val now = System.currentTimeMillis()
+                migrateTableForSync(db, "baby_profile", "index_baby_profile_syncId", now)
+                migrateTableForSync(db, "baby_events", "index_baby_events_syncId", now)
+            }
+        }
+
+        /**
+         * Idempotent migration for devices that ran pre-merge beta v9 (without useHhMmFormat)
+         * upgrading to the merged v10 schema (with useHhMmFormat + sync columns).
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 ensureUseHhMmFormatColumn(db)
                 val now = System.currentTimeMillis()
@@ -160,7 +173,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_6_7,
                         MIGRATION_7_8,
-                        MIGRATION_8_9
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .fallbackToDestructiveMigration()
                     .build()
