@@ -219,4 +219,15 @@ class SyncMergeEngineTest {
         assertThat(SyncMergeEngine.isSameChildProfile(local, remoteDifferentName)).isFalse()
         assertThat(SyncMergeEngine.isSameChildProfile(local, remoteDeleted)).isFalse()
     }
+
+    @Test
+    fun `householdInfo isInviteCodeActive respects expiration timestamp`() {
+        val active = HouseholdInfo(householdId = "h1", inviteCode = "ABC234", inviteCodeExpiresAt = 10_000L)
+        val expired = HouseholdInfo(householdId = "h1", inviteCode = "ABC234", inviteCodeExpiresAt = 5_000L)
+        val missingExpiry = HouseholdInfo(householdId = "h1", inviteCode = "ABC234", inviteCodeExpiresAt = null)
+
+        assertThat(active.isInviteCodeActive(nowMillis = 8_000L)).isTrue()
+        assertThat(expired.isInviteCodeActive(nowMillis = 8_000L)).isFalse()
+        assertThat(missingExpiry.isInviteCodeActive(nowMillis = 8_000L)).isFalse()
+    }
 }

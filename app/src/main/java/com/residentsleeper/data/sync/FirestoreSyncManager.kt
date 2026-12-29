@@ -197,6 +197,7 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
             val householdId = UUID.randomUUID().toString()
             val inviteCode = generateUniqueInviteCode()
             val now = System.currentTimeMillis()
+            val expiresAt = now + INVITE_CODE_TTL_MS
             val displayName = user.displayName ?: user.email?.substringBefore("@") ?: "Parent"
             val email = user.email.orEmpty()
 
@@ -207,6 +208,7 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
             )
             val householdData = mapOf(
                 "inviteCode" to inviteCode,
+                "inviteCodeExpiresAt" to expiresAt,
                 "createdByUid" to user.uid,
                 "createdAt" to now,
                 "memberUids" to listOf(user.uid),
@@ -219,7 +221,8 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
                     "householdId" to householdId,
                     "inviteCode" to inviteCode,
                     "createdByUid" to user.uid,
-                    "createdAt" to now
+                    "createdAt" to now,
+                    "expiresAt" to expiresAt
                 )
             ).await()
             firestore.collection(COL_USERS).document(user.uid).set(
@@ -238,6 +241,7 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
             val info = HouseholdInfo(
                 householdId = householdId,
                 inviteCode = inviteCode,
+                inviteCodeExpiresAt = expiresAt,
                 createdByUid = user.uid,
                 members = listOf(HouseholdMember(user.uid, displayName, email, now))
             )
@@ -270,6 +274,67 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
         }
     }
 
+    suspend fun regenerateInviteCode(): Result<String> {
+        val user = runCatching { auth.currentUser }.getOrNull()
+            ?: return Result.failure(IllegalStateException("Please sign in with Google first."))
+        val currentHousehold = _syncState.value.household
+        val householdId = currentHousehold?.householdId ?: prefs.householdId
+            ?: return Result.failure(IllegalStateException("Not connected to a household."))
+
+        _syncState.update { it.copy(isBusy = true, errorMessage = null) }
+        return try {
+            val oldCode = currentHousehold?.inviteCode ?: prefs.inviteCode
+            val newCode = generateUniqueInviteCode()
+            val now = System.currentTimeMillis()
+            val expiresAt = now + INVITE_CODE_TTL_MS
+
+            firestore.collection(COL_INVITE_CODES).document(newCode).set(
+                mapOf(
+                    "householdId" to householdId,
+                    "inviteCode" to newCode,
+                    "createdByUid" to user.uid,
+                    "createdAt" to now,
+                    "expiresAt" to expiresAt
+                )
+            ).await()
+
+            firestore.collection(COL_HOUSEHOLDS).document(householdId).update(
+                mapOf(
+                    "inviteCode" to newCode,
+                    "inviteCodeExpiresAt" to expiresAt
+                )
+            ).await()
+
+            if (!oldCode.isNullOrBlank() && oldCode != newCode) {
+                runCatching {
+                    firestore.collection(COL_INVITE_CODES).document(oldCode).delete().await()
+                }
+            }
+
+            prefs.inviteCode = newCode
+            _syncState.update { state ->
+                state.copy(
+                    isBusy = false,
+                    household = state.household?.copy(
+                        inviteCode = newCode,
+                        inviteCodeExpiresAt = expiresAt
+                    ),
+                    errorMessage = null
+                )
+            }
+            Result.success(newCode)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to regenerate invite code", e)
+            _syncState.update {
+                it.copy(
+                    isBusy = false,
+                    errorMessage = e.localizedMessage ?: "Failed to generate new invite code"
+                )
+            }
+            Result.failure(e)
+        }
+    }
+
     /**
      * Validates an invite code and implements Smart Join:
      * - If local DB has 0 active events, joins immediately and replaces the empty default profile.
@@ -286,11 +351,18 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
         _syncState.update { it.copy(isBusy = true, errorMessage = null) }
         return try {
             val codeDoc = firestore.collection(COL_INVITE_CODES).document(normalizedCode).get().await()
+            val expiresAt = codeDoc.getLong("expiresAt") ?: 0L
             if (!codeDoc.exists() || codeDoc.getString("householdId").isNullOrBlank()) {
                 _syncState.update {
-                    it.copy(isBusy = false, errorMessage = "Invite code not found. Please check and try again.")
+                    it.copy(isBusy = false, errorMessage = "Invite code not found or expired. Ask the household owner for a new code.")
                 }
                 return Result.failure(IllegalArgumentException("Invite code not found."))
+            }
+            if (expiresAt > 0L && System.currentTimeMillis() > expiresAt) {
+                _syncState.update {
+                    it.copy(isBusy = false, errorMessage = "Invite code has expired. Ask the household owner to generate a new one.")
+                }
+                return Result.failure(IllegalStateException("Invite code expired."))
             }
 
             val localEventCount = eventDao.getActiveEventCount()
@@ -337,7 +409,11 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
         return try {
             val codeDoc = firestore.collection(COL_INVITE_CODES).document(normalizedCode).get().await()
             val householdId = codeDoc.getString("householdId")
-                ?: throw IllegalArgumentException("Invite code not found.")
+                ?: throw IllegalArgumentException("Invite code not found or expired.")
+            val expiresAt = codeDoc.getLong("expiresAt") ?: 0L
+            if (expiresAt > 0L && System.currentTimeMillis() > expiresAt) {
+                throw IllegalStateException("Invite code has expired. Ask the household owner to generate a new one.")
+            }
 
             val now = System.currentTimeMillis()
             val displayName = user.displayName ?: user.email?.substringBefore("@") ?: "Parent"
@@ -761,6 +837,7 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
 
     private fun parseHouseholdInfo(householdId: String, data: Map<String, Any?>): HouseholdInfo {
         val inviteCode = (data["inviteCode"] as? String).orEmpty()
+        val inviteCodeExpiresAt = (data["inviteCodeExpiresAt"] as? Number)?.toLong()
         val createdByUid = (data["createdByUid"] as? String).orEmpty()
         val rawMembers = data["members"] as? Map<*, *>
         val members = rawMembers?.mapNotNull { (uidKey, value) ->
@@ -777,6 +854,7 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
         return HouseholdInfo(
             householdId = householdId,
             inviteCode = inviteCode,
+            inviteCodeExpiresAt = inviteCodeExpiresAt,
             createdByUid = createdByUid,
             members = members
         )
@@ -788,6 +866,8 @@ class FirestoreSyncManager private constructor(context: Context) : SyncPushCallb
 
     companion object {
         private const val TAG = "FirestoreSyncManager"
+        const val INVITE_CODE_TTL_MS = 15L * 60L * 1000L // 15 minutes
+        const val MAX_HOUSEHOLD_MEMBERS = 5
         private const val COL_USERS = "users"
         private const val COL_HOUSEHOLDS = "households"
         private const val COL_INVITE_CODES = "inviteCodes"

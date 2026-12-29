@@ -25,9 +25,15 @@ data class HouseholdMember(
 data class HouseholdInfo(
     val householdId: String = "",
     val inviteCode: String = "",
+    val inviteCodeExpiresAt: Long? = null,
     val createdByUid: String = "",
     val members: List<HouseholdMember> = emptyList()
-)
+) {
+    fun isInviteCodeActive(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val exp = inviteCodeExpiresAt ?: return false
+        return inviteCode.isNotBlank() && exp > nowMillis
+    }
+}
 
 data class SyncUiState(
     val isSignedIn: Boolean = false,

@@ -403,6 +403,9 @@
     <string name="sync_last_synced">Ostatnia synchronizacja: %1$s</string>
     <string name="sync_btn_sync_now">Synchronizuj</string>
     <string name="sync_invite_code_label">Kod zaproszenia rodziny</string>
+    <string name="sync_invite_code_expired">Wygasł — odśwież, aby wygenerować nowy</string>
+    <string name="sync_invite_code_expires_at">Ważny do %1$s (15 min)</string>
+    <string name="sync_regenerate_code">Wygeneruj nowy kod zaproszenia</string>
     <string name="sync_copy_code">Skopiuj kod</string>
     <string name="sync_share_code">Udostępnij kod</string>
     <string name="sync_code_copied">Skopiowano kod zaproszenia</string>

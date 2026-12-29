@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SyncProblem
@@ -69,6 +70,7 @@ fun FamilySyncSection(
     onConfirmJoin: (String, Boolean) -> Unit,
     onDismissPendingJoin: () -> Unit,
     onSyncNowClick: () -> Unit,
+    onRegenerateInviteCodeClick: () -> Unit,
     onLeaveHouseholdClick: () -> Unit,
     onSignOutClick: () -> Unit,
     onClearError: () -> Unit
@@ -270,8 +272,10 @@ fun FamilySyncSection(
                         }
                     }
 
-                    // Invite code box
+                    // Invite code box (15-minute expiring code)
+                    val isCodeActive = household.isInviteCodeActive()
                     val formattedCode = InviteCodeGenerator.formatForDisplay(household.inviteCode)
+                    val expiryFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
@@ -282,52 +286,75 @@ fun FamilySyncSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.sync_invite_code_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = formattedCode,
-                                    style = MaterialTheme.typography.titleLarge,
+                                    text = if (isCodeActive) formattedCode else stringResource(R.string.sync_invite_code_expired),
+                                    style = if (isCodeActive) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                            }
-                            Row {
-                                IconButton(
-                                    onClick = {
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        clipboard.setPrimaryClip(ClipData.newPlainText("ResidentSleeper Invite Code", formattedCode))
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.sync_code_copied),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Default.ContentCopy,
-                                        contentDescription = stringResource(R.string.sync_copy_code),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                val exp = household.inviteCodeExpiresAt
+                                if (isCodeActive && exp != null) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.sync_invite_code_expires_at,
+                                            expiryFormatter.format(Date(exp))
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                     )
                                 }
-                                IconButton(
-                                    onClick = {
-                                        val shareText = context.getString(R.string.sync_share_invite_message, formattedCode)
-                                        val intent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                            Row {
+                                if (isCodeActive) {
+                                    IconButton(
+                                        onClick = {
+                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("ResidentSleeper Invite Code", formattedCode))
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.sync_code_copied),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                         }
-                                        context.startActivity(
-                                            Intent.createChooser(intent, context.getString(R.string.sync_share_code))
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ContentCopy,
+                                            contentDescription = stringResource(R.string.sync_copy_code),
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     }
+                                    IconButton(
+                                        onClick = {
+                                            val shareText = context.getString(R.string.sync_share_invite_message, formattedCode)
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, shareText)
+                                            }
+                                            context.startActivity(
+                                                Intent.createChooser(intent, context.getString(R.string.sync_share_code))
+                                            )
+                                        }
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Share,
+                                            contentDescription = stringResource(R.string.sync_share_code),
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = onRegenerateInviteCodeClick,
+                                    enabled = !syncState.isBusy
                                 ) {
                                     Icon(
-                                        Icons.Default.Share,
-                                        contentDescription = stringResource(R.string.sync_share_code),
+                                        Icons.Default.Refresh,
+                                        contentDescription = stringResource(R.string.sync_regenerate_code),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }

@@ -5,6 +5,10 @@ service cloud.firestore {
 
     function isSignedIn() {
       return request.auth != null;
+      // Optional project-wide family email allowlist (edit directly in Firebase Console, no app rebuild needed):
+      // return request.auth != null
+      //   && request.auth.token.email_verified == true
+      //   && request.auth.token.email in ['parent1@gmail.com', 'parent2@gmail.com'];
     }
 
     function isHouseholdMember(householdId) {
@@ -12,35 +16,61 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.memberUids;
     }
 
+    function isValidProfile(data) {
+      return data.name is string
+        && data.name.size() <= 100
+        && data.birthTimestamp is int
+        && data.updatedAt is int
+        && data.isDeleted is bool;
+    }
+
+    function isValidEvent(data) {
+      return data.babyProfileSyncId is string
+        && data.type is string
+        && data.startTime is int
+        && data.updatedAt is int
+        && data.isDeleted is bool
+        && (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 1000));
+    }
+
     // Per-user pointer to their active household (used for auto-reconnect on reinstall / new phone)
     match /users/{uid} {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
     }
 
-    // Invite code lookup: exact-code get allowed for signed-in users; listing all codes is denied
+    // Expiring invite code lookup: exact-code get allowed only while unexpired; listing all codes is denied
     match /inviteCodes/{code} {
-      allow get: if isSignedIn();
+      allow get: if isSignedIn()
+        && resource.data.expiresAt is int
+        && resource.data.expiresAt > request.time.toMillis();
       allow list: if false;
       allow create: if isSignedIn()
-        && request.resource.data.createdByUid == request.auth.uid;
+        && request.resource.data.createdByUid == request.auth.uid
+        && request.resource.data.expiresAt is int;
       allow update, delete: if isSignedIn()
         && resource.data.createdByUid == request.auth.uid;
     }
 
-    // Household root document & member management
+    // Household root document & member management (max 5 members)
     match /households/{householdId} {
       allow create: if isSignedIn()
         && request.auth.uid in request.resource.data.memberUids
+        && request.resource.data.memberUids.size() == 1
         && request.resource.data.createdByUid == request.auth.uid;
 
       allow read: if isSignedIn()
         && request.auth.uid in resource.data.memberUids;
 
-      // Allow existing members to update (or leave), and allow a new user to add themselves via invite code
+      // Existing members can update (e.g. regenerate invite code or leave).
+      // New users can join only while invite code is unexpired, adding solely themselves, up to 5 members max.
       allow update: if isSignedIn() && (
         request.auth.uid in resource.data.memberUids
         || (
-          request.auth.uid in request.resource.data.memberUids
+          resource.data.inviteCodeExpiresAt is int
+          && resource.data.inviteCodeExpiresAt > request.time.toMillis()
+          && request.auth.uid in request.resource.data.memberUids
+          && request.resource.data.memberUids.size() <= 5
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
           && request.resource.data.inviteCode == resource.data.inviteCode
           && request.resource.data.createdByUid == resource.data.createdByUid
           && request.resource.data.memberUids.hasAll(resource.data.memberUids)
@@ -51,12 +81,14 @@ service cloud.firestore {
 
       // Shared child profiles
       match /profiles/{profileSyncId} {
-        allow read, write: if isHouseholdMember(householdId);
+        allow read: if isHouseholdMember(householdId);
+        allow write: if isHouseholdMember(householdId) && isValidProfile(request.resource.data);
       }
 
       // Shared baby events (sleep, nursing, diapers)
       match /events/{eventSyncId} {
-        allow read, write: if isHouseholdMember(householdId);
+        allow read: if isHouseholdMember(householdId);
+        allow write: if isHouseholdMember(householdId) && isValidEvent(request.resource.data);
       }
     }
   }

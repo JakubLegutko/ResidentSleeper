@@ -818,6 +818,7 @@ fun SettingsScreen(
                 onConfirmJoin = { code, replaceLocal -> viewModel.confirmJoinHousehold(code, replaceLocal) },
                 onDismissPendingJoin = { viewModel.dismissPendingJoin() },
                 onSyncNowClick = { viewModel.syncNow() },
+                onRegenerateInviteCodeClick = { viewModel.regenerateInviteCode() },
                 onLeaveHouseholdClick = { viewModel.leaveHousehold() },
                 onSignOutClick = { viewModel.signOut(context) },
                 onClearError = { viewModel.clearSyncError() }

@@ -403,6 +403,9 @@
     <string name="sync_last_synced">Last synced: %1$s</string>
     <string name="sync_btn_sync_now">Sync Now</string>
     <string name="sync_invite_code_label">Household Invite Code</string>
+    <string name="sync_invite_code_expired">Expired — tap refresh for a new code</string>
+    <string name="sync_invite_code_expires_at">Valid until %1$s (15 min)</string>
+    <string name="sync_regenerate_code">Generate new invite code</string>
     <string name="sync_copy_code">Copy invite code</string>
     <string name="sync_share_code">Share invite code</string>
     <string name="sync_code_copied">Invite code copied</string>

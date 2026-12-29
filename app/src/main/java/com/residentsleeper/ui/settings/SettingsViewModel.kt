@@ -332,6 +332,12 @@ class SettingsViewModel(
         }
     }
 
+    fun regenerateInviteCode() {
+        viewModelScope.launch {
+            syncManager?.regenerateInviteCode()
+        }
+    }
+
     fun leaveHousehold() {
         viewModelScope.launch {
             syncManager?.leaveHousehold()
