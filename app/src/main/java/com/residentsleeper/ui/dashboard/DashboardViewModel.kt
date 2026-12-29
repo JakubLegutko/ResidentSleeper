@@ -12,6 +12,8 @@ import com.residentsleeper.data.model.EventType
 import com.residentsleeper.data.model.Gender
 import com.residentsleeper.data.model.NursingType
 import com.residentsleeper.data.repository.BabyRepository
+import com.residentsleeper.data.sync.FirestoreSyncManager
+import com.residentsleeper.data.sync.SyncUiState
 import com.residentsleeper.domain.FeedingPredictor
 import com.residentsleeper.domain.FeedingState
 import com.residentsleeper.domain.WakeWindowCalculator
@@ -66,12 +68,14 @@ data class DashboardUiState(
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: BabyRepository
+    private val syncManager: FirestoreSyncManager = FirestoreSyncManager.getInstance(application)
+    val syncState: StateFlow<SyncUiState> = syncManager.syncState
     private val selectedDayOffset = MutableStateFlow(0)
     private val ticker = MutableStateFlow(System.currentTimeMillis())
 
     init {
         val db = AppDatabase.getDatabase(application)
-        repository = BabyRepository(db.babyEventDao(), db.babyProfileDao(), db.appNotificationDao())
+        repository = BabyRepository(db.babyEventDao(), db.babyProfileDao(), db.appNotificationDao(), syncManager)
 
         // Ensure active profile exists on startup
         viewModelScope.launch {
@@ -315,6 +319,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repository.deleteEvent(event)
             AlarmRefresher.refreshAll(getApplication())
+            refreshData()
+        }
+    }
+
+    fun triggerManualSync() {
+        viewModelScope.launch {
+            syncManager.syncNow()
             refreshData()
         }
     }

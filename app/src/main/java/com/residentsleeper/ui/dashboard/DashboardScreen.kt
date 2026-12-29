@@ -104,9 +104,14 @@ import com.residentsleeper.ui.theme.WakeMint
 import com.residentsleeper.util.DurationFormatUtils
 import java.text.SimpleDateFormat
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.SyncProblem
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import com.residentsleeper.data.sync.SyncStatus
 import java.util.Calendar
 import java.util.Locale
 
@@ -119,6 +124,7 @@ fun DashboardScreen(
     onNavigateToNotifications: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val syncState by viewModel.syncState.collectAsState()
     val isDark = isSystemInDarkTheme()
     val dateFormatter = remember { SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()) }
 
@@ -168,6 +174,21 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
+                    if (syncState.household != null) {
+                        val (syncIcon, syncTint) = when (syncState.status) {
+                            SyncStatus.SYNCING -> Icons.Default.CloudSync to MaterialTheme.colorScheme.primary
+                            SyncStatus.OFFLINE -> Icons.Default.CloudOff to MaterialTheme.colorScheme.onSurfaceVariant
+                            SyncStatus.ERROR -> Icons.Default.SyncProblem to MaterialTheme.colorScheme.error
+                            else -> Icons.Default.CloudDone to MaterialTheme.colorScheme.primary
+                        }
+                        IconButton(onClick = { viewModel.triggerManualSync() }) {
+                            Icon(
+                                imageVector = syncIcon,
+                                contentDescription = stringResource(R.string.content_desc_sync_status),
+                                tint = syncTint
+                            )
+                        }
+                    }
                     IconButton(onClick = onNavigateToNotifications) {
                         if (state.unreadNotificationCount > 0) {
                             BadgedBox(

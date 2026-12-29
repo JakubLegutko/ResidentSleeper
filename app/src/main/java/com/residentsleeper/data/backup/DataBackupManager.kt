@@ -49,6 +49,8 @@ object DataBackupManager {
             pObj.put("gender", p.gender.name)
             pObj.put("use12HourFormat", p.use12HourFormat)
             pObj.put("useHhMmFormat", p.useHhMmFormat)
+            pObj.put("syncId", p.syncId)
+            pObj.put("updatedAt", p.updatedAt)
             profilesArray.put(pObj)
         }
         root.put("profiles", profilesArray)
@@ -65,6 +67,8 @@ object DataBackupManager {
             eObj.put("diaperType", e.diaperType?.name ?: JSONObject.NULL)
             eObj.put("amountMl", e.amountMl ?: JSONObject.NULL)
             eObj.put("note", e.note ?: JSONObject.NULL)
+            eObj.put("syncId", e.syncId)
+            eObj.put("updatedAt", e.updatedAt)
             eventsArray.put(eObj)
         }
         root.put("events", eventsArray)
@@ -102,7 +106,9 @@ object DataBackupManager {
                     notifyForOptionalNightFeeds = pObj.optBoolean("notifyForOptionalNightFeeds", false),
                     gender = if (!pObj.isNull("gender")) runCatching { Gender.valueOf(pObj.getString("gender")) }.getOrDefault(Gender.UNSPECIFIED) else Gender.UNSPECIFIED,
                     use12HourFormat = pObj.optBoolean("use12HourFormat", false),
-                    useHhMmFormat = pObj.optBoolean("useHhMmFormat", false)
+                    useHhMmFormat = pObj.optBoolean("useHhMmFormat", false),
+                    syncId = pObj.optString("syncId", "").ifBlank { java.util.UUID.randomUUID().toString() },
+                    updatedAt = pObj.optLong("updatedAt", exportTimestamp)
                 )
                 profilesList.add(profile)
             }
@@ -133,7 +139,9 @@ object DataBackupManager {
                     nursingType = nursingType,
                     diaperType = diaperType,
                     amountMl = if (eObj.isNull("amountMl")) null else eObj.getInt("amountMl"),
-                    note = if (eObj.isNull("note")) null else eObj.getString("note")
+                    note = if (eObj.isNull("note")) null else eObj.getString("note"),
+                    syncId = eObj.optString("syncId", "").ifBlank { java.util.UUID.randomUUID().toString() },
+                    updatedAt = eObj.optLong("updatedAt", exportTimestamp)
                 )
                 eventsList.add(event)
             }

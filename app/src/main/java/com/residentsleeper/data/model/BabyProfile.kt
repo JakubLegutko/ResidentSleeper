@@ -1,9 +1,16 @@
 package com.residentsleeper.data.model
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
-@Entity(tableName = "baby_profile")
+@Entity(
+    tableName = "baby_profile",
+    indices = [
+        Index(value = ["syncId"], unique = true)
+    ]
+)
 data class BabyProfile(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -22,5 +29,8 @@ data class BabyProfile(
     val notifyForOptionalNightFeeds: Boolean = false, // Whether to alert for optional night feeds
     val gender: Gender = Gender.UNSPECIFIED,
     val use12HourFormat: Boolean = false,
-    val useHhMmFormat: Boolean = false
+    val useHhMmFormat: Boolean = false,
+    val syncId: String = UUID.randomUUID().toString(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
 )

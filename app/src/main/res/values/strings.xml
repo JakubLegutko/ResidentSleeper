@@ -402,4 +402,44 @@
     <string name="sleep_mech_44_47_weeks">Lengthening of REM and deep NREM sleep (Rule 3-3-4)</string>
     <string name="sleep_mech_48_64_weeks">Two naps; 2→1 transition usually 14–18 months</string>
     <string name="sleep_mech_48_plus_weeks">Transition to 1 consolidated restorative midday nap</string>
+
+    <!-- Family Cloud Sync -->
+    <string name="settings_family_sync">Family Cloud Sync</string>
+    <string name="sync_intro_desc">Sync baby profiles and logs in real time across 2 or more devices using your Google account.</string>
+    <string name="sync_btn_google_sign_in">Sign in with Google</string>
+    <string name="sync_btn_sign_out">Sign Out</string>
+    <string name="sync_no_household_desc">Create a new family household to get an invite code, or enter a code shared by your partner.</string>
+    <string name="sync_btn_create_household">Create Family Household</string>
+    <string name="sync_invite_code_hint">Invite code</string>
+    <string name="sync_btn_join">Join</string>
+    <string name="sync_status_connected">Synced</string>
+    <string name="sync_status_syncing">Syncing…</string>
+    <string name="sync_status_offline">Offline (will sync when online)</string>
+    <string name="sync_status_error">Sync issue</string>
+    <string name="sync_last_synced">Last synced: %1$s</string>
+    <string name="sync_btn_sync_now">Sync Now</string>
+    <string name="sync_invite_code_label">Household Invite Code</string>
+    <string name="sync_invite_code_expired">Expired — tap refresh for a new code</string>
+    <string name="sync_invite_code_expires_at">Valid until %1$s (15 min)</string>
+    <string name="sync_regenerate_code">Generate new invite code</string>
+    <string name="sync_copy_code">Copy invite code</string>
+    <string name="sync_share_code">Share invite code</string>
+    <string name="sync_code_copied">Invite code copied</string>
+    <string name="sync_share_invite_message">Join my ResidentSleeper household using invite code: %1$s</string>
+    <string name="sync_members_label">Household Members (%1$d)</string>
+    <string name="sync_member_you">You</string>
+    <string name="sync_allowlist_title">Allowed Emails (Owner Only)</string>
+    <string name="sync_allowlist_desc">Optional: restrict who can join with your invite code to specific Google accounts.</string>
+    <string name="sync_allowlist_hint">partner@gmail.com</string>
+    <string name="sync_allowlist_btn_add">Add</string>
+    <string name="sync_allowlist_empty">No restrictions set (anyone with an active code can join).</string>
+    <string name="sync_allowlist_remove">Remove allowed email</string>
+    <string name="sync_btn_leave_household">Leave Household</string>
+    <string name="sync_join_conflict_title">Existing Local Data Found</string>
+    <string name="sync_join_conflict_message">This device already has logged events. How should we join the household?</string>
+    <string name="sync_join_option_replace">Replace local data with household data (Recommended)</string>
+    <string name="sync_join_option_merge">Merge local data into household</string>
+    <string name="sync_leave_dialog_title">Leave Household?</string>
+    <string name="sync_leave_dialog_message">Your local logs and profiles will stay on this device, but changes will no longer sync with the household.</string>
+    <string name="content_desc_sync_status">Cloud sync status</string>
 </resources>
