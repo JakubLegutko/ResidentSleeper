@@ -54,8 +54,31 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest/
           retention-days: 7
 
+      - name: Compute Version from Release Tag
+        id: version
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v1.6.0")
+          fi
+          CLEAN_VER="${TAG#v}"
+          CLEAN_VER="${CLEAN_VER#V}"
+          BASE_VER="${CLEAN_VER%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VER"
+          MAJOR=${MAJOR:-1}
+          MINOR=${MINOR:-0}
+          PATCH=${PATCH:-0}
+          if [[ "$MAJOR" =~ ^[0-9]+$ && "$MINOR" =~ ^[0-9]+$ && "$PATCH" =~ ^[0-9]+$ ]]; then
+            VER_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          else
+            VER_CODE=10600
+          fi
+          echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VER_CODE" >> "$GITHUB_OUTPUT"
+          echo "Resolved versionName=$CLEAN_VER, versionCode=$VER_CODE (from tag $TAG)"
+
       - name: Build Release & Debug APKs
-        run: ./gradlew assembleRelease assembleDebug --stacktrace
+        run: ./gradlew assembleRelease assembleDebug -PappVersionName="${{ steps.version.outputs.version_name }}" -PappVersionCode="${{ steps.version.outputs.version_code }}" --stacktrace
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4

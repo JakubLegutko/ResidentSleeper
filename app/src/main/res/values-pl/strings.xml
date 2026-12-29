@@ -442,4 +442,22 @@
     <string name="sync_leave_dialog_title">Opuścić rodzinę?</string>
     <string name="sync_leave_dialog_message">Twoje lokalne wpisy i profile pozostaną na tym urządzeniu, ale zmiany nie będą już synchronizowane z rodziną.</string>
     <string name="content_desc_sync_status">Status synchronizacji w chmurze</string>
+
+    <!-- Aktualizacje aplikacji z GitHub -->
+    <string name="settings_app_updates">Aktualizacje aplikacji</string>
+    <string name="settings_current_version">Zainstalowana wersja: v%1$s</string>
+    <string name="btn_check_for_updates">Sprawdź aktualizacje</string>
+    <string name="update_checking">Sprawdzanie aktualizacji…</string>
+    <string name="update_up_to_date">Masz najnowszą wersję aplikacji!</string>
+    <string name="update_check_failed">Nie udało się sprawdzić aktualizacji. Spróbuj ponownie później.</string>
+    <string name="update_dialog_title">Dostępna aktualizacja (%1$s)</string>
+    <string name="update_dialog_versions">Zainstalowana: v%1$s → Nowa: %2$s</string>
+    <string name="update_downloading_progress">Pobieranie aktualizacji… %1$d%%</string>
+    <string name="update_backup_saved">Zapisano kopię zapasową: %1$s</string>
+    <string name="update_download_failed">Nie udało się pobrać pliku APK aktualizacji.</string>
+    <string name="update_permission_hint">Zezwól na instalację z nieznanych źródeł dla ResidentSleeper w ustawieniach Androida, a następnie wróć tutaj i kliknij Zainstaluj.</string>
+    <string name="update_btn_download_install">Aktualizuj teraz</string>
+    <string name="update_btn_install">Zainstaluj</string>
+    <string name="update_btn_later">Później</string>
+    <string name="update_btn_skip">Pomiń</string>
 </resources>

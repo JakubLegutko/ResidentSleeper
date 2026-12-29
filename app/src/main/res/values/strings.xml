@@ -442,4 +442,22 @@
     <string name="sync_leave_dialog_title">Leave Household?</string>
     <string name="sync_leave_dialog_message">Your local logs and profiles will stay on this device, but changes will no longer sync with the household.</string>
     <string name="content_desc_sync_status">Cloud sync status</string>
+
+    <!-- In-App GitHub Updates -->
+    <string name="settings_app_updates">App Updates</string>
+    <string name="settings_current_version">Installed version: v%1$s</string>
+    <string name="btn_check_for_updates">Check for Updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You are on the latest version!</string>
+    <string name="update_check_failed">Could not check for updates. Please try again later.</string>
+    <string name="update_dialog_title">Update Available (%1$s)</string>
+    <string name="update_dialog_versions">Installed: v%1$s → New: %2$s</string>
+    <string name="update_downloading_progress">Downloading update… %1$d%%</string>
+    <string name="update_backup_saved">Safety backup saved: %1$s</string>
+    <string name="update_download_failed">Failed to download update APK.</string>
+    <string name="update_permission_hint">Allow "Install unknown apps" for ResidentSleeper in Android Settings, then return here and tap Install.</string>
+    <string name="update_btn_download_install">Update Now</string>
+    <string name="update_btn_install">Install</string>
+    <string name="update_btn_later">Later</string>
+    <string name="update_btn_skip">Skip</string>
 </resources>
