@@ -43,7 +43,20 @@ object AppUpdateManager {
     private const val KEY_SKIPPED_TAG = "skipped_tag"
     private const val CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L // 12 hours
 
-    fun currentVersionName(): String = BuildConfig.VERSION_NAME
+    /**
+     * Reads the installed APK's versionName directly from PackageManager at runtime
+     * (avoiding compile-time Kotlin inlining of BuildConfig.VERSION_NAME).
+     */
+    fun currentVersionName(context: Context? = null): String {
+        if (context != null) {
+            val pkgVersion = runCatching {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            }.getOrNull()
+            if (!pkgVersion.isNullOrBlank()) return pkgVersion
+        }
+        return BuildConfig.VERSION_NAME
+    }
 
     /**
      * Exports all active profiles and events to a JSON backup file before applying an update.
@@ -60,7 +73,7 @@ object AppUpdateManager {
             val json = DataBackupManager.exportToJson(profiles, events)
 
             val stamp = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
-            val safeVer = BuildConfig.VERSION_NAME.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val safeVer = currentVersionName(context).replace(Regex("[^A-Za-z0-9._-]"), "_")
             val fileName = "ResidentSleeper_PreUpdate_v${safeVer}_$stamp.json"
 
             // Always save an internal safety copy (pruned to last 5)
@@ -128,13 +141,14 @@ object AppUpdateManager {
             }
         }
 
+        val installedVersion = currentVersionName(context)
         try {
             val conn = (URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 10_000
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "ResidentSleeper-Android/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("User-Agent", "ResidentSleeper-Android/$installedVersion")
             }
             val code = conn.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
@@ -149,7 +163,7 @@ object AppUpdateManager {
             val release = GitHubReleaseParser.parseLatestRelease(body)
                 ?: return@withContext UpdateCheckResult.UpToDate
 
-            if (!SemanticVersion.isNewer(release.versionTag, BuildConfig.VERSION_NAME)) {
+            if (!SemanticVersion.isNewer(release.versionTag, installedVersion)) {
                 return@withContext UpdateCheckResult.UpToDate
             }
 
@@ -181,7 +195,7 @@ object AppUpdateManager {
                 instanceFollowRedirects = true
                 connectTimeout = 15_000
                 readTimeout = 30_000
-                setRequestProperty("User-Agent", "ResidentSleeper-Android/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("User-Agent", "ResidentSleeper-Android/${currentVersionName(context)}")
             }
             val status = conn.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
