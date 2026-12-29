@@ -1,0 +1,178 @@
+package com.residentsleeper.update
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import com.residentsleeper.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+sealed class UpdateCheckResult {
+    data class UpdateAvailable(val info: AppUpdateInfo) : UpdateCheckResult()
+    data object UpToDate : UpdateCheckResult()
+    data class Error(val message: String) : UpdateCheckResult()
+}
+
+sealed class InstallResult {
+    data object Launched : InstallResult()
+    data object NeedsPermission : InstallResult()
+    data class Error(val message: String) : InstallResult()
+}
+
+object AppUpdateManager {
+
+    private const val LATEST_RELEASE_URL =
+        "https://api.github.com/repos/JakubLegutko/ResidentSleeper/releases/latest"
+    private const val PREFS_NAME = "resident_sleeper_update_prefs"
+    private const val KEY_LAST_CHECK_MS = "last_check_ms"
+    private const val KEY_SKIPPED_TAG = "skipped_tag"
+    private const val CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L // 12 hours
+
+    fun currentVersionName(): String = BuildConfig.VERSION_NAME
+
+    fun skipVersion(context: Context, versionTag: String) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SKIPPED_TAG, versionTag)
+            .apply()
+    }
+
+    suspend fun checkForUpdate(
+        context: Context,
+        force: Boolean = false
+    ): UpdateCheckResult = withContext(Dispatchers.IO) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (!force) {
+            val lastCheck = prefs.getLong(KEY_LAST_CHECK_MS, 0L)
+            if (now - lastCheck < CHECK_INTERVAL_MS) {
+                return@withContext UpdateCheckResult.UpToDate
+            }
+        }
+
+        try {
+            val conn = (URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "ResidentSleeper-Android/${BuildConfig.VERSION_NAME}")
+            }
+            val code = conn.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                return@withContext UpdateCheckResult.Error("GitHub returned HTTP $code")
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+
+            prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
+
+            val release = GitHubReleaseParser.parseLatestRelease(body)
+                ?: return@withContext UpdateCheckResult.UpToDate
+
+            if (!SemanticVersion.isNewer(release.versionTag, BuildConfig.VERSION_NAME)) {
+                return@withContext UpdateCheckResult.UpToDate
+            }
+
+            val skippedTag = prefs.getString(KEY_SKIPPED_TAG, null)
+            if (!force && skippedTag == release.versionTag) {
+                return@withContext UpdateCheckResult.UpToDate
+            }
+
+            UpdateCheckResult.UpdateAvailable(release)
+        } catch (e: Exception) {
+            UpdateCheckResult.Error(e.localizedMessage ?: "Unable to check for updates")
+        }
+    }
+
+    suspend fun downloadApk(
+        context: Context,
+        info: AppUpdateInfo,
+        onProgress: (Float) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        try {
+            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            // Remove older downloaded APKs to keep cache clean
+            updatesDir.listFiles()?.forEach { it.delete() }
+
+            val safeTag = info.versionTag.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val targetFile = File(updatesDir, "residentsleeper-$safeTag.apk")
+
+            val conn = (URL(info.apkDownloadUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", "ResidentSleeper-Android/${BuildConfig.VERSION_NAME}")
+            }
+            val status = conn.responseCode
+            if (status != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                return@withContext Result.failure(IllegalStateException("Download failed (HTTP $status)"))
+            }
+
+            val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: info.apkSizeBytes
+            var downloaded = 0L
+            conn.inputStream.use { input ->
+                FileOutputStream(targetFile).use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                        if (totalBytes > 0L) {
+                            onProgress((downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f))
+                        }
+                    }
+                    output.flush()
+                }
+            }
+            conn.disconnect()
+            onProgress(1f)
+            Result.success(targetFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun installApk(context: Context, apkFile: File): InstallResult {
+        if (!apkFile.exists()) {
+            return InstallResult.Error("Downloaded APK not found.")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            val settingsIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(settingsIntent) }
+            return InstallResult.NeedsPermission
+        }
+
+        return try {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(installIntent)
+            InstallResult.Launched
+        } catch (e: Exception) {
+            InstallResult.Error(e.localizedMessage ?: "Unable to launch package installer.")
+        }
+    }
+}

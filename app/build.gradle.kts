@@ -14,8 +14,10 @@ android {
         applicationId = "com.residentsleeper"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.2"
+        val propVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull()
+        val propVersionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() }
+        versionCode = propVersionCode ?: 10600
+        versionName = propVersionName ?: "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -57,6 +59,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

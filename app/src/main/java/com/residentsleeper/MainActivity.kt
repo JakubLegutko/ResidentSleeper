@@ -14,8 +14,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.residentsleeper.data.sync.FirestoreSyncManager
+import com.residentsleeper.ui.components.AppUpdateDialog
 import com.residentsleeper.ui.dashboard.DashboardScreen
+import com.residentsleeper.update.AppUpdateInfo
+import com.residentsleeper.update.AppUpdateManager
+import com.residentsleeper.update.UpdateCheckResult
 import com.residentsleeper.ui.dashboard.DashboardViewModel
 import com.residentsleeper.ui.notifications.NotificationCenterScreen
 import com.residentsleeper.ui.notifications.NotificationCenterViewModel
@@ -55,11 +63,31 @@ class MainActivity : AppCompatActivity() {
         setContent {
             ResidentSleeperTheme {
                 val navController = rememberNavController()
+                var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+
+                LaunchedEffect(Unit) {
+                    when (val result = AppUpdateManager.checkForUpdate(this@MainActivity, force = false)) {
+                        is UpdateCheckResult.UpdateAvailable -> availableUpdate = result.info
+                        else -> Unit
+                    }
+                }
 
                 LaunchedEffect(intent) {
                     if (intent?.getStringExtra("navigate_to") == "notifications") {
                         navController.navigate("notifications")
                     }
+                }
+
+                val updateInfo = availableUpdate
+                if (updateInfo != null) {
+                    AppUpdateDialog(
+                        updateInfo = updateInfo,
+                        onDismiss = { availableUpdate = null },
+                        onSkipVersion = {
+                            AppUpdateManager.skipVersion(this@MainActivity, updateInfo.versionTag)
+                            availableUpdate = null
+                        }
+                    )
                 }
 
                 NavHost(

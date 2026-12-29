@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TableChart
 import com.residentsleeper.domain.FeedingIntervalCalculationResult
 import com.residentsleeper.domain.WakeWindowCalculationResult
@@ -73,7 +74,11 @@ import androidx.compose.ui.unit.dp
 import com.residentsleeper.R
 import com.residentsleeper.data.model.BabyProfile
 import com.residentsleeper.domain.WakeWindowCalculator
+import com.residentsleeper.ui.components.AppUpdateDialog
 import com.residentsleeper.ui.components.GenderSelectionRow
+import com.residentsleeper.update.AppUpdateInfo
+import com.residentsleeper.update.AppUpdateManager
+import com.residentsleeper.update.UpdateCheckResult
 import com.residentsleeper.ui.components.ProfileSwitcherDialog
 import com.residentsleeper.ui.components.getDisplayColor
 import com.residentsleeper.ui.components.getIcon
@@ -104,6 +109,8 @@ fun SettingsScreen(
     var pendingImportJson by remember { mutableStateOf<String?>(null) }
     var importReplaceOption by remember { mutableStateOf(false) } // false = merge, true = replace
     var profileToDelete by remember { mutableStateOf<BabyProfile?>(null) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     var nameText by remember(state.activeProfile.id) { mutableStateOf(state.activeProfile.name) }
     LaunchedEffect(state.activeProfile.name) {
@@ -854,6 +861,68 @@ fun SettingsScreen(
                 onClearError = { viewModel.clearSyncError() }
             )
 
+            // App Updates Section
+            Text(
+                text = stringResource(R.string.settings_app_updates),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_current_version, AppUpdateManager.currentVersionName()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        enabled = !isCheckingUpdate,
+                        onClick = {
+                            isCheckingUpdate = true
+                            coroutineScope.launch {
+                                val result = AppUpdateManager.checkForUpdate(context, force = true)
+                                isCheckingUpdate = false
+                                when (result) {
+                                    is UpdateCheckResult.UpdateAvailable -> availableUpdate = result.info
+                                    UpdateCheckResult.UpToDate -> {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.update_up_to_date),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    is UpdateCheckResult.Error -> {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.update_check_failed),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null)
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(
+                            if (isCheckingUpdate) {
+                                stringResource(R.string.update_checking)
+                            } else {
+                                stringResource(R.string.btn_check_for_updates)
+                            }
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -1066,6 +1135,18 @@ fun SettingsScreen(
             result = wakeCalculationResult,
             onApplyAuto = { viewModel.applyAutoWakeWindow() },
             onDismiss = { viewModel.dismissWakeWindowCalculationDialog() }
+        )
+    }
+
+    val updateInfo = availableUpdate
+    if (updateInfo != null) {
+        AppUpdateDialog(
+            updateInfo = updateInfo,
+            onDismiss = { availableUpdate = null },
+            onSkipVersion = {
+                AppUpdateManager.skipVersion(context, updateInfo.versionTag)
+                availableUpdate = null
+            }
         )
     }
 }
